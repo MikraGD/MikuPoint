@@ -1,0 +1,539 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-app: #0a0a0a;
+  --bg-sidebar: #080808;
+  --bg-surface: #141414;
+  --bg-elevated: #1c1c1c;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text-primary: #f5f5f5;
+  --text-secondary: #a3a3a3;
+  --text-muted: #6e6e6e;
+  --accent: #38bdf8;
+  /* Apple-calibrated motion curves */
+  --ease-apple: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-spring: cubic-bezier(0.34, 1.42, 0.64, 1);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: var(--studio-bg, #0a0a0a);
+    color: var(--studio-text, #f5f5f5);
+    font-family: 'Be Vietnam Pro', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: 'kern' 1, 'liga' 1;
+    overflow: hidden;
+  }
+
+  * {
+    box-sizing: border-box;
+    border-color: var(--border-subtle);
+  }
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 128, 0.25);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(128, 128, 128, 0.4);
+}
+
+/* Studio UI micro-animations (Apple expo-out) */
+@keyframes uiFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes uiPopIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-ui-fade-up {
+  animation: uiFadeUp 420ms var(--ease-apple) both;
+}
+
+.animate-ui-pop-in {
+  animation: uiPopIn 240ms var(--ease-apple) both;
+}
+
+/* =========================================================
+   ELEMENT ENTRANCE ANIMATIONS (Apple Keynote choreography)
+   ========================================================= */
+@keyframes elFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes elFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 32px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes elBlurUp {
+  from {
+    opacity: 0;
+    filter: blur(12px);
+    transform: translate3d(0, 36px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0px);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes elBlurScale {
+  from {
+    opacity: 0;
+    filter: blur(14px);
+    transform: scale(1.06);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0px);
+    transform: scale(1);
+  }
+}
+
+@keyframes elScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.91);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes elFloatIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 40px, 0) rotate(-1.6deg) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes elSlideLeft {
+  from {
+    opacity: 0;
+    transform: translate3d(52px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes elSlideRight {
+  from {
+    opacity: 0;
+    transform: translate3d(-52px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes elMaskReveal {
+  from {
+    opacity: 0.01;
+    clip-path: inset(100% 0% 0% 0%);
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0% 0% 0% 0%);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes elPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.035);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.el-enter-fade-in {
+  animation: elFadeIn 560ms var(--ease-apple) both;
+}
+.el-enter-fade-up {
+  animation: elFadeUp 680ms var(--ease-apple) both;
+}
+.el-enter-blur-up {
+  animation: elBlurUp 820ms var(--ease-apple) both;
+  will-change: transform, opacity, filter;
+}
+.el-enter-blur-scale {
+  animation: elBlurScale 840ms var(--ease-apple) both;
+  will-change: transform, opacity, filter;
+}
+.el-enter-scale-in {
+  animation: elScaleIn 640ms var(--ease-apple) both;
+}
+.el-enter-float-in {
+  animation: elFloatIn 820ms var(--ease-apple) both;
+}
+.el-enter-slide-left {
+  animation: elSlideLeft 660ms var(--ease-apple) both;
+}
+.el-enter-slide-right {
+  animation: elSlideRight 660ms var(--ease-apple) both;
+}
+.el-enter-mask-reveal {
+  animation: elMaskReveal 740ms var(--ease-apple) both;
+}
+.el-enter-pop {
+  animation: elPop 580ms var(--ease-spring) both;
+}
+
+/* Word-by-word title reveal (editorial magazine style) */
+@keyframes elWordRoll {
+  from {
+    transform: translateY(118%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.mp-word {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding: 0.16em 0.04em;
+  margin: -0.16em -0.04em;
+}
+
+.mp-word > span {
+  display: inline-block;
+}
+
+.el-enter-word-roll .mp-word > span {
+  animation: elWordRoll 900ms var(--ease-apple) both;
+  animation-delay: calc(var(--d, 0) * 70ms + 90ms);
+}
+
+.el-enter-count-up {
+  animation: elFadeIn 420ms var(--ease-apple) both;
+}
+
+/* Slow Ken Burns settle on slide photos while presenting */
+@keyframes mpKenBurns {
+  from {
+    transform: scale(1.08);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.el-kenburns img {
+  animation: mpKenBurns 14s ease-out both;
+}
+
+/* =========================================================
+   SLIDE STAGE TRANSITIONS (Apple.com & Keynote inspired)
+   ========================================================= */
+@keyframes slideInFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translate3d(72px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes slideInLeft {
+  from {
+    opacity: 0;
+    transform: translate3d(-72px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes slideInZoom {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes slideInBlur {
+  from {
+    opacity: 0;
+    filter: blur(16px);
+    transform: scale(1.045);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0px);
+    transform: scale(1);
+  }
+}
+
+@keyframes slideInPush3dNext {
+  from {
+    opacity: 0;
+    transform: perspective(1400px) translate3d(90px, 0, -120px) rotateY(-12deg) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(1400px) translate3d(0, 0, 0) rotateY(0deg) scale(1);
+  }
+}
+
+@keyframes slideInPush3dPrev {
+  from {
+    opacity: 0;
+    transform: perspective(1400px) translate3d(-90px, 0, -120px) rotateY(12deg) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(1400px) translate3d(0, 0, 0) rotateY(0deg) scale(1);
+  }
+}
+
+@keyframes slideInCurtain {
+  from {
+    opacity: 0.4;
+    clip-path: inset(0% 100% 0% 0%);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0% 0% 0% 0%);
+  }
+}
+
+@keyframes slideInParallax {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0) scale(0.96);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+.transition-fade {
+  animation: slideInFade 500ms var(--ease-apple) both;
+}
+.transition-slide-next {
+  animation: slideInRight 560ms var(--ease-apple) both;
+}
+.transition-slide-prev {
+  animation: slideInLeft 560ms var(--ease-apple) both;
+}
+.transition-zoom {
+  animation: slideInZoom 600ms var(--ease-apple) both;
+}
+.transition-blur {
+  animation: slideInBlur 720ms var(--ease-apple) both;
+  will-change: transform, opacity, filter;
+}
+.transition-push3d-next {
+  animation: slideInPush3dNext 740ms var(--ease-apple) both;
+  transform-origin: center center;
+}
+.transition-push3d-prev {
+  animation: slideInPush3dPrev 740ms var(--ease-apple) both;
+  transform-origin: center center;
+}
+.transition-curtain {
+  animation: slideInCurtain 680ms var(--ease-in-out) both;
+}
+.transition-parallax {
+  animation: slideInParallax 700ms var(--ease-apple) both;
+}
+
+/* =========================================================
+   DATA BLOCK ANIMATIONS (Chart & Timeline)
+   ========================================================= */
+@keyframes chartBarGrow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.chart-bar-fill {
+  transform-origin: left center;
+  animation: chartBarGrow 760ms var(--ease-apple) both;
+}
+
+@keyframes timelineNodeIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.timeline-node {
+  animation: timelineNodeIn 620ms var(--ease-apple) both;
+}
+
+/* Contenteditable focus */
+[contenteditable='true']:focus {
+  outline: none;
+}
+
+/* Click ripple animation for Presenter custom cursor */
+@keyframes cursorRipple {
+  0% {
+    opacity: 0.78;
+    transform: translate3d(-50%, -50%, 0) scale(0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale(1.9);
+  }
+}
+
+.cursor-ripple {
+  animation: cursorRipple 520ms var(--ease-out) forwards;
+}
+
+/* Studio light/dark smooth palette helpers */
+:root {
+  --studio-bg: #0a0a0a;
+  --studio-sidebar: #080808;
+  --studio-surface: #141414;
+  --studio-elevated: #1c1c1c;
+  --studio-border: #1f1f1f;
+  --studio-border-strong: #2e2e2e;
+  --studio-text: #f5f5f5;
+  --studio-muted: #9a9a9a;
+  --studio-subtle: #666666;
+}
+
+html.studio-light {
+  --studio-bg: #fafafa;
+  --studio-sidebar: #f4f4f4;
+  --studio-surface: #ffffff;
+  --studio-elevated: #f5f5f5;
+  --studio-border: #e5e5e5;
+  --studio-border-strong: #d4d4d4;
+  --studio-text: #0f0f0f;
+  --studio-muted: #5c5c5c;
+  --studio-subtle: #8c8c8c;
+}
+
+/* Accessible reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Subtle range slider styling */
+input[type='range'].studio-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  background: rgba(128, 128, 128, 0.25);
+  border-radius: 9999px;
+  outline: none;
+}
+input[type='range'].studio-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--studio-text);
+  border: 2px solid var(--studio-bg);
+  cursor: pointer;
+  transition: transform 150ms var(--ease-apple);
+}
+input[type='range'].studio-range::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
