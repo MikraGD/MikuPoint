@@ -140,7 +140,11 @@ export function BeforeAfterSlider({ data, theme, interactive = true }: BeforeAft
       >
         {/* After layer (full base) */}
         <div className="absolute inset-0">
-          <LandscapeScene variant="after" theme={theme} />
+          {data.afterImage ? (
+            <img src={data.afterImage} alt={data.afterLabel || 'Sau'} className="h-full w-full select-none object-cover" draggable={false} />
+          ) : (
+            <LandscapeScene variant="after" theme={theme} />
+          )}
         </div>
 
         {/* Before layer (clipped) */}
@@ -148,16 +152,24 @@ export function BeforeAfterSlider({ data, theme, interactive = true }: BeforeAft
           className="absolute inset-0 overflow-hidden"
           style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}
         >
-          <LandscapeScene variant="before" theme={theme} />
+          {data.beforeImage ? (
+            <img src={data.beforeImage} alt={data.beforeLabel || 'Trước'} className="h-full w-full select-none object-cover" draggable={false} />
+          ) : (
+            <LandscapeScene variant="before" theme={theme} />
+          )}
         </div>
 
         {/* Badges */}
-        <div className="pointer-events-none absolute left-5 top-5 rounded-full bg-black/55 px-3.5 py-1.5 text-[13px] font-semibold text-white backdrop-blur-md">
-          {data.beforeYear} · {data.beforeLabel}
-        </div>
-        <div className="pointer-events-none absolute right-5 top-5 rounded-full bg-black/55 px-3.5 py-1.5 text-[13px] font-semibold text-white backdrop-blur-md">
-          {data.afterYear} · {data.afterLabel}
-        </div>
+        {(data.beforeYear || data.beforeLabel) && (
+          <div className="pointer-events-none absolute left-5 top-5 rounded-full bg-black/55 px-3.5 py-1.5 text-[13px] font-semibold text-white backdrop-blur-md">
+            {[data.beforeYear, data.beforeLabel].filter(Boolean).join(' · ')}
+          </div>
+        )}
+        {(data.afterYear || data.afterLabel) && (
+          <div className="pointer-events-none absolute right-5 top-5 rounded-full bg-black/55 px-3.5 py-1.5 text-[13px] font-semibold text-white backdrop-blur-md">
+            {[data.afterYear, data.afterLabel].filter(Boolean).join(' · ')}
+          </div>
+        )}
 
         {/* Divider handle */}
         <div
@@ -171,27 +183,29 @@ export function BeforeAfterSlider({ data, theme, interactive = true }: BeforeAft
       </div>
 
       {/* Caption row */}
-      <div
-        className="grid grid-cols-2 gap-6 border-t px-6 py-4"
-        style={{ borderColor: theme.border, backgroundColor: theme.surface }}
-      >
-        <div>
-          <div className="text-[12px] font-bold uppercase tracking-wider" style={{ color: theme.accentSecondary }}>
-            {data.beforeYear} — {data.beforeLabel}
+      {(data.beforeCaption || data.afterCaption || ((data.beforeYear || data.beforeLabel) && (data.afterYear || data.afterLabel))) && (
+        <div
+          className="grid grid-cols-2 gap-6 border-t px-6 py-4"
+          style={{ borderColor: theme.border, backgroundColor: theme.surface }}
+        >
+          <div>
+            <div className="text-[12px] font-bold uppercase tracking-wider" style={{ color: theme.accentSecondary }}>
+              {[data.beforeYear, data.beforeLabel].filter(Boolean).join(' — ')}
+            </div>
+            <p className="mt-1 text-[14px] leading-snug" style={{ color: theme.textMuted }}>
+              {data.beforeCaption}
+            </p>
           </div>
-          <p className="mt-1 text-[14px] leading-snug" style={{ color: theme.textMuted }}>
-            {data.beforeCaption}
-          </p>
-        </div>
-        <div>
-          <div className="text-[12px] font-bold uppercase tracking-wider" style={{ color: theme.accent }}>
-            {data.afterYear} — {data.afterLabel}
+          <div>
+            <div className="text-[12px] font-bold uppercase tracking-wider" style={{ color: theme.accent }}>
+              {[data.afterYear, data.afterLabel].filter(Boolean).join(' — ')}
+            </div>
+            <p className="mt-1 text-[14px] leading-snug" style={{ color: theme.textMuted }}>
+              {data.afterCaption}
+            </p>
           </div>
-          <p className="mt-1 text-[14px] leading-snug" style={{ color: theme.textMuted }}>
-            {data.afterCaption}
-          </p>
         </div>
-      </div>
+      )}
     </div>
   );
 }

@@ -22,7 +22,12 @@ export type EntranceType =
   | 'mask-reveal'
   | 'pop'
   | 'word-roll'
-  | 'count-up';
+  | 'count-up'
+  | 'flip-in'
+  | 'tilt-in'
+  | 'zoom-out'
+  | 'drop-in'
+  | 'wipe-up';
 
 export type ElementType =
   | 'text'
@@ -32,7 +37,8 @@ export type ElementType =
   | 'timeline'
   | 'interactive-map'
   | 'interactive-compare'
-  | 'interactive-quiz';
+  | 'interactive-quiz'
+  | 'custom-interactive';
 
 export type TextAlign = 'left' | 'center' | 'right';
 
@@ -62,6 +68,9 @@ export interface CompareSlideData {
   beforeYear: string;
   afterYear: string;
   theme: 'urban' | 'forest' | 'coastal';
+  /** Optional custom scene images (data URLs / http URLs) for imported decks; fall back to the built-in illustrations. */
+  beforeImage?: string;
+  afterImage?: string;
 }
 
 export interface QuizOption {
@@ -166,6 +175,11 @@ export interface SlideElement {
   quizData?: QuizBlockData;
   chartData?: ChartBlockData;
   timelineData?: TimelineBlockData;
+  customInteractive?: {
+    title?: string;
+    prompt?: string;
+    html: string;
+  };
 }
 
 export interface Slide {

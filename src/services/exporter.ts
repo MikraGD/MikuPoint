@@ -1,3 +1,4 @@
+import { wrapCustomInteractiveSrcdoc } from './aiClient';
 import {
   ChartBlockData,
   CompareSlideData,
@@ -247,35 +248,55 @@ function compareSceneSvg(variant: 'before' | 'after', accent: string): string {
 }
 
 function compareBlockHtml(data: CompareSlideData, theme: ThemePalette, radius: number): string {
+  const sceneFill = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;';
+  const afterLayer = data.afterImage
+    ? `<img src="${escapeHtml(data.afterImage)}" alt="" draggable="false" style="${sceneFill}">`
+    : compareSceneSvg('after', theme.accent);
+  const beforeLayer = data.beforeImage
+    ? `<img src="${escapeHtml(data.beforeImage)}" alt="" draggable="false" style="${sceneFill}">`
+    : compareSceneSvg('before', theme.accent);
+  const beforeBadge = [data.beforeYear, data.beforeLabel].filter(Boolean).join(' · ');
+  const afterBadge = [data.afterYear, data.afterLabel].filter(Boolean).join(' · ');
+  const hasCaptionRow = Boolean(
+    data.beforeCaption || data.afterCaption || (beforeBadge && afterBadge)
+  );
   return `<div class="mp-cmp" style="--x:50%;width:100%;height:100%;box-sizing:border-box;border-radius:${radius}px;overflow:hidden;background:${theme.surface};border:1px solid ${theme.border};display:flex;flex-direction:column;color:${theme.text};font-family:'Be Vietnam Pro',sans-serif;">
     <div style="position:relative;flex:1;overflow:hidden;touch-action:none;">
-      ${compareSceneSvg('after', theme.accent)}
-      <div class="mp-cmp-before" style="position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--x)) 0 0);">${compareSceneSvg('before', theme.accent)}</div>
-      <div style="position:absolute;left:18px;top:18px;border-radius:999px;background:rgba(0,0,0,0.55);padding:6px 14px;font-size:13px;font-weight:600;color:#fff;backdrop-filter:blur(8px);pointer-events:none;">${escapeHtml(
-        data.beforeYear
-      )} · ${escapeHtml(data.beforeLabel)}</div>
-      <div style="position:absolute;right:18px;top:18px;border-radius:999px;background:rgba(0,0,0,0.55);padding:6px 14px;font-size:13px;font-weight:600;color:#fff;backdrop-filter:blur(8px);pointer-events:none;">${escapeHtml(
-        data.afterYear
-      )} · ${escapeHtml(data.afterLabel)}</div>
+      ${afterLayer}
+      <div class="mp-cmp-before" style="position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--x)) 0 0);">${beforeLayer}</div>
+      ${
+        beforeBadge
+          ? `<div style="position:absolute;left:18px;top:18px;border-radius:999px;background:rgba(0,0,0,0.55);padding:6px 14px;font-size:13px;font-weight:600;color:#fff;backdrop-filter:blur(8px);pointer-events:none;">${escapeHtml(beforeBadge)}</div>`
+          : ''
+      }
+      ${
+        afterBadge
+          ? `<div style="position:absolute;right:18px;top:18px;border-radius:999px;background:rgba(0,0,0,0.55);padding:6px 14px;font-size:13px;font-weight:600;color:#fff;backdrop-filter:blur(8px);pointer-events:none;">${escapeHtml(afterBadge)}</div>`
+          : ''
+      }
       <div style="position:absolute;top:0;bottom:0;left:var(--x);width:3px;background:#fff;transform:translateX(-50%);pointer-events:none;box-shadow:0 0 20px rgba(0,0,0,0.55);">
         <span style="position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:999px;border:2px solid #fff;background:rgba(20,20,19,0.85);display:flex;align-items:center;justify-content:center;color:#fff;font-size:17px;line-height:1;">↔</span>
       </div>
       <input type="range" min="0" max="100" value="50" aria-label="Kéo để so sánh" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;z-index:2;margin:0;">
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;border-top:1px solid ${theme.border};padding:14px 24px;background:${theme.surface};">
+    ${
+      hasCaptionRow
+        ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;border-top:1px solid ${theme.border};padding:14px 24px;background:${theme.surface};">
       <div>
         <div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${theme.accentSecondary};">${escapeHtml(
-          data.beforeYear
-        )} — ${escapeHtml(data.beforeLabel)}</div>
+          [data.beforeYear, data.beforeLabel].filter(Boolean).join(' — ')
+        )}</div>
         <div style="margin-top:4px;font-size:14px;line-height:1.4;color:${theme.textMuted};">${escapeHtml(data.beforeCaption)}</div>
       </div>
       <div>
         <div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${theme.accent};">${escapeHtml(
-          data.afterYear
-        )} — ${escapeHtml(data.afterLabel)}</div>
+          [data.afterYear, data.afterLabel].filter(Boolean).join(' — ')
+        )}</div>
         <div style="margin-top:4px;font-size:14px;line-height:1.4;color:${theme.textMuted};">${escapeHtml(data.afterCaption)}</div>
       </div>
-    </div>
+    </div>`
+        : ''
+    }
   </div>`;
 }
 
@@ -484,6 +505,12 @@ function renderElementContent(el: SlideElement, theme: ThemePalette, morphSlide:
     return quizBlockHtml(el.quizData, theme, radius);
   }
 
+  if (el.type === 'custom-interactive' && el.customInteractive) {
+    const r = radius || 16;
+    const srcdoc = escapeHtml(wrapCustomInteractiveSrcdoc(el.customInteractive.html, theme));
+    return `<div style="width:100%;height:100%;border-radius:${r}px;overflow:hidden;border:1px solid ${el.borderColor || theme.border};background:${el.background || theme.surface};"><iframe title="${escapeHtml(el.customInteractive.title || 'Khối tương tác AI')}" sandbox="allow-scripts" srcdoc="${srcdoc}" style="width:100%;height:100%;border:0;display:block;"></iframe></div>`;
+  }
+
   const textStyle = [
     'width:100%',
     'height:100%',
@@ -592,6 +619,16 @@ const EXPORT_PLAYER_CSS = `
   .el-enter-mask-reveal { animation: elMaskReveal 740ms var(--ease-apple) both; }
   .el-enter-pop { animation: elPop 580ms var(--ease-spring) both; }
   .el-enter-count-up { animation: elFadeIn 420ms var(--ease-apple) both; }
+  @keyframes elFlipIn { from { opacity: 0; transform: perspective(1200px) rotateY(72deg); } to { opacity: 1; transform: perspective(1200px) rotateY(0deg); } }
+  @keyframes elTiltIn { from { opacity: 0; transform: perspective(1200px) rotateX(-24deg) translate3d(0, 44px, 0); } to { opacity: 1; transform: perspective(1200px) rotateX(0deg) translate3d(0, 0, 0); } }
+  @keyframes elZoomOut { from { opacity: 0; transform: scale(1.16); } to { opacity: 1; transform: scale(1); } }
+  @keyframes elDropIn { 0% { opacity: 0; transform: translate3d(0, -56px, 0); } 70% { opacity: 1; transform: translate3d(0, 6px, 0); } 100% { opacity: 1; transform: translate3d(0, 0, 0); } }
+  @keyframes elWipeUp { from { opacity: 0.01; clip-path: inset(100% 0% 0% 0%); } to { opacity: 1; clip-path: inset(0% 0% 0% 0%); } }
+  .el-enter-flip-in { animation: elFlipIn 780ms var(--ease-apple) both; transform-origin: left center; }
+  .el-enter-tilt-in { animation: elTiltIn 760ms var(--ease-apple) both; }
+  .el-enter-zoom-out { animation: elZoomOut 820ms var(--ease-apple) both; }
+  .el-enter-drop-in { animation: elDropIn 720ms var(--ease-spring) both; }
+  .el-enter-wipe-up { animation: elWipeUp 720ms var(--ease-apple) both; }
   @keyframes elWordRoll { from { transform: translateY(118%); } to { transform: translateY(0); } }
   .mp-word { display: inline-block; overflow: hidden; vertical-align: top; padding: 0.16em 0.04em; margin: -0.16em -0.04em; }
   .mp-word > span { display: inline-block; }
@@ -630,7 +667,7 @@ const EXPORT_PLAYER_CSS = `
   @page { size: 1280px 720px; margin: 0; }
   @media print {
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    html, body { width: 1280px; height: auto !important; overflow: visible !important; background: #fff !important; display: block !important; }
+    html, body { width: 1280px; height: auto !important; padding: 0 !important; overflow: visible !important; background: #fff !important; display: block !important; }
     .viewport { transform: none !important; width: 1280px !important; height: auto !important; box-shadow: none !important; overflow: visible !important; }
     .slide { position: relative !important; inset: auto !important; width: 1280px !important; height: 720px !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; animation: none !important; break-after: page; page-break-after: always; }
     .slide:last-of-type { break-after: auto; page-break-after: auto; }
@@ -669,7 +706,7 @@ export function buildStandaloneHtml(deck: Deck, showWatermark: boolean, printMod
 <style>
   :root { --ease-apple: cubic-bezier(0.16, 1, 0.3, 1); --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1); --ease-spring: cubic-bezier(0.34, 1.42, 0.64, 1); }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: #0c0c0b; color: #f3f1ec; font-family: 'Be Vietnam Pro', sans-serif; height: 100vh; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  body { background: #0c0c0b; color: #f3f1ec; font-family: 'Be Vietnam Pro', sans-serif; height: 100vh; padding-bottom: 56px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
   .viewport { position: relative; width: ${STAGE_WIDTH}px; height: ${STAGE_HEIGHT}px; transform-origin: center center; overflow: hidden; box-shadow: 0 24px 80px rgba(0,0,0,0.6); }
   .slide { position: absolute; inset: 0; opacity: 0; visibility: hidden; pointer-events: none; overflow: hidden; }
   .slide.active { opacity: 1; visibility: visible; pointer-events: auto; }

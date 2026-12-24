@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   AlignLeft,
   AlignCenter,
@@ -11,22 +12,41 @@ import {
   RotateCcw,
   Plus,
   LayoutTemplate,
+  Sparkles,
+  Loader2,
+  Send,
+  ListChecks,
+  ArrowLeftRight,
+  MapPin,
+  Clock,
 } from 'lucide-react';
 import {
   AppSettings,
   ChartBlockData,
   ChartItem,
+  CompareSlideData,
   Deck,
   EntranceType,
   FontFamilyKey,
+  MapRegionData,
+  QuizBlockData,
+  QuizQuestion,
   Slide,
   SlideElement,
   ThemeId,
   TimelineBlockData,
   TimelineItem,
-  TransitionType,
 } from '../types/deck';
 import { FONT_OPTIONS, FREE_THEMES, QUINT_THEMES, getFontStack, getTheme } from '../data/themes';
+import {
+  QUIZ_MAX_OPTIONS,
+  QUIZ_MIN_OPTIONS,
+  addQuizOptionToQuestion,
+  getQuizQuestions,
+  quizOptionLabel,
+  removeQuizOptionFromQuestion,
+  updateQuizQuestionAt,
+} from '../data/quizUtils';
 import { QuintMotif } from './ui/QuintMotif';
 import { LockBadge } from './ui/LockBadge';
 import { ProFeature } from '../services/entitlements';
@@ -39,6 +59,11 @@ interface InspectorSidebarProps {
   onUpdateDeckTheme: (themeId: ThemeId) => void;
   onUpdateSlide: (patch: Partial<Slide>) => void;
   onUpdateElement: (patch: Partial<SlideElement>) => void;
+  /** Debounced-undo content update for typing fields (grouped per field key). */
+  onUpdateElementContent?: (patch: Partial<SlideElement>, groupKey: string) => void;
+  /** Active multi-question quiz index (synced with the canvas). */
+  quizQuestionIdx?: number;
+  onQuizQuestionIdxChange?: (index: number) => void;
   onDeleteElement: () => void;
   onDuplicateElement: () => void;
   onLayerMove: (dir: 'up' | 'down') => void;
@@ -46,35 +71,13 @@ interface InspectorSidebarProps {
   onPreviewSlide: () => void;
   onReplayElement: () => void;
   onReplaceLayout: () => void;
+  onRegenerateCustomInteractive?: () => void;
+  onApplySlideAI?: (instruction: string) => Promise<boolean>;
+  slideAiBusy?: boolean;
+  hasDirectAI?: boolean;
 }
 
-const TRANSITIONS: { id: TransitionType; label: string; isPro?: boolean }[] = [
-  { id: 'none', label: 'Không' },
-  { id: 'fade', label: 'Mờ dần' },
-  { id: 'slide', label: 'Trượt' },
-  { id: 'zoom', label: 'Thu phóng', isPro: true },
-  { id: 'blur', label: 'Blur Reveal', isPro: true },
-  { id: 'push3d', label: 'Push 3D', isPro: true },
-  { id: 'curtain', label: 'Curtain', isPro: true },
-  { id: 'parallax', label: 'Parallax', isPro: true },
-  { id: 'morph', label: 'Morph', isPro: true },
-];
-
-const ENTRANCES: { id: EntranceType; label: string }[] = [
-  { id: 'none', label: 'Không có' },
-  { id: 'fade-in', label: 'Fade In — Mờ dần' },
-  { id: 'fade-up', label: 'Fade Up — Trượt lên' },
-  { id: 'blur-up', label: 'Blur Up — Kiểu Apple Hero' },
-  { id: 'blur-scale', label: 'Blur Scale — Lấy nét sâu' },
-  { id: 'float-in', label: 'Float In — Nổi nhẹ nghiêng' },
-  { id: 'mask-reveal', label: 'Mask Reveal — Mở màn' },
-  { id: 'slide-left', label: 'Slide Left — Từ phải sang' },
-  { id: 'slide-right', label: 'Slide Right — Từ trái sang' },
-  { id: 'scale-in', label: 'Scale In — Phóng nhẹ' },
-  { id: 'pop', label: 'Pop — Bật nảy lò xo' },
-  { id: 'word-roll', label: 'Word Roll — Tiêu đề hiện từng từ' },
-  { id: 'count-up', label: 'Count Up — Đếm số liệu' },
-];
+import { ENTRANCES, TRANSITIONS } from '../data/animations';
 
 export function InspectorSidebar({
   deck,
@@ -84,6 +87,9 @@ export function InspectorSidebar({
   onUpdateDeckTheme,
   onUpdateSlide,
   onUpdateElement,
+  onUpdateElementContent,
+  quizQuestionIdx,
+  onQuizQuestionIdxChange,
   onDeleteElement,
   onDuplicateElement,
   onLayerMove,
@@ -91,20 +97,42 @@ export function InspectorSidebar({
   onPreviewSlide,
   onReplayElement,
   onReplaceLayout,
+  onRegenerateCustomInteractive,
+  onApplySlideAI,
+  slideAiBusy = false,
+  hasDirectAI = false,
 }: InspectorSidebarProps) {
+  const [slideAiPrompt, setSlideAiPrompt] = useState('');
+  const [localQuizIdx, setLocalQuizIdx] = useState(0);
   const theme = getTheme(deck.themeId);
   const isLight = settings.studioMode === 'light';
 
+  const submitSlideAi = async () => {
+    const clean = slideAiPrompt.trim();
+    if (!clean || !onApplySlideAI || slideAiBusy) return;
+    const ok = await onApplySlideAI(clean);
+    if (ok) setSlideAiPrompt('');
+  };
+
   const panelCls = isLight
-    ? 'bg-[#FAFAFA] border-[#E5E5E5] text-[#1A1A1A]'
-    : 'bg-[#0C0C0C] border-[#1F1F1F] text-[#ECECEC]';
+    ? 'bg-[#FBFAF7] border-[#E5E2D9] text-[#1F1E1D]'
+    : 'bg-[#1F1E1D] border-[#2B2A27] text-[#F5F3EE]';
   const cardCls = isLight
-    ? 'border-[#E5E5E5] bg-white text-[#111111]'
-    : 'border-[#242424] bg-[#141414] text-[#F2F2F2]';
-  const dividerCls = isLight ? 'divide-[#E8E8E8]' : 'divide-[#1F1F1F]';
-  const borderCls = isLight ? 'border-[#E5E5E5]' : 'border-[#1F1F1F]';
-  const mutedCls = isLight ? 'text-[#666666]' : 'text-[#8C8C8C]';
-  const btnGhostCls = isLight ? 'hover:bg-black/5 text-[#404040]' : 'hover:bg-white/10 text-[#B8B8B8]';
+    ? 'border-[#E5E2D9] bg-white text-[#141413]'
+    : 'border-[#33322F] bg-[#262624] text-[#F5F3EE]';
+  const dividerCls = isLight ? 'divide-[#ECE8DF]' : 'divide-[#2B2A27]';
+  const borderCls = isLight ? 'border-[#E5E2D9]' : 'border-[#2B2A27]';
+  const mutedCls = isLight ? 'text-[#6B6860]' : 'text-[#A6A198]';
+  const btnGhostCls = isLight
+    ? 'hover:bg-black/5 text-[#4A463F]'
+    : 'hover:bg-white/10 text-[#C9C4BC]';
+  const dashedBtnCls = `flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed px-2.5 py-1.5 text-[12px] font-medium transition disabled:opacity-40 ${
+    isLight
+      ? 'border-[#D4D4D4] text-[#404040] hover:bg-black/5'
+      : 'border-white/15 text-[#c7c2b9] hover:bg-white/10'
+  }`;
+  const fieldLabelCls = `mb-1 block text-[11.5px] ${mutedCls}`;
+  const contentInputCls = `w-full rounded-lg border px-2.5 py-1.5 text-[12px] focus:outline-none ${cardCls}`;
 
   const handleSelectTransition = (tr: (typeof TRANSITIONS)[number]) => {
     if (tr.isPro && !settings.isPro) {
@@ -124,15 +152,106 @@ export function InspectorSidebar({
 
   const activeFont = element?.fontFamily || theme.bodyFont;
 
-  const updateChart = (patch: Partial<ChartBlockData>) => {
-    if (!element?.chartData) return;
-    onUpdateElement({ chartData: { ...element.chartData, ...patch } });
+  const quizData = element?.type === 'interactive-quiz' ? element.quizData : undefined;
+  const quizQuestions = quizData ? getQuizQuestions(quizData) : [];
+  const rawQuizIdx = quizQuestionIdx ?? localQuizIdx;
+  const activeQuizIdx = Math.max(0, Math.min(rawQuizIdx, Math.max(0, quizQuestions.length - 1)));
+  const activeQuizQuestion = quizQuestions[activeQuizIdx];
+  const selectQuizIdx = (idx: number) => {
+    if (onQuizQuestionIdxChange) onQuizQuestionIdxChange(idx);
+    else setLocalQuizIdx(idx);
   };
-  const updateChartItem = (id: string, patch: Partial<ChartItem>) => {
+
+  /** Typing-friendly update: one debounced undo snapshot per field edit burst. */
+  const updateContent = (patch: Partial<SlideElement>, groupKey: string) => {
+    if (onUpdateElementContent) onUpdateElementContent(patch, groupKey);
+    else onUpdateElement(patch);
+  };
+
+  // ---- Quiz content ----
+  const updateQuizData = (
+    updater: (prev: QuizBlockData) => QuizBlockData,
+    groupKey?: string
+  ) => {
+    if (!element?.quizData) return;
+    const next = updater(element.quizData);
+    if (groupKey) updateContent({ quizData: next }, groupKey);
+    else onUpdateElement({ quizData: next });
+  };
+  const updateActiveQuizQuestion = (patch: Partial<QuizQuestion>, groupKey?: string) => {
+    if (!element?.quizData) return;
+    const next = updateQuizQuestionAt(element.quizData, activeQuizIdx, patch);
+    if (groupKey) updateContent({ quizData: next }, groupKey);
+    else onUpdateElement({ quizData: next });
+  };
+  const updateQuizBadge = (value: string) => {
+    updateQuizData((prev) => ({ ...prev, badge: value }), 'quiz-badge');
+  };
+  const updateQuizQuestionText = (value: string) => {
+    updateActiveQuizQuestion({ question: value }, `quiz-q${activeQuizIdx}-question`);
+  };
+  const updateQuizOptionText = (optId: string, value: string) => {
+    if (!activeQuizQuestion) return;
+    updateActiveQuizQuestion(
+      {
+        options: activeQuizQuestion.options.map((o) => (o.id === optId ? { ...o, text: value } : o)),
+      },
+      `quiz-q${activeQuizIdx}-opt-${optId}`
+    );
+  };
+  const updateQuizCorrect = (optId: string) => {
+    updateActiveQuizQuestion({ correctId: optId });
+  };
+  const addQuizOption = () => {
+    if (!activeQuizQuestion) return;
+    updateActiveQuizQuestion(addQuizOptionToQuestion(activeQuizQuestion));
+  };
+  const removeQuizOption = (optId: string) => {
+    if (!activeQuizQuestion) return;
+    updateActiveQuizQuestion(removeQuizOptionFromQuestion(activeQuizQuestion, optId));
+  };
+  const updateQuizExplanation = (value: string) => {
+    updateActiveQuizQuestion({ explanation: value }, `quiz-q${activeQuizIdx}-explanation`);
+  };
+
+  // ---- Compare content ----
+  const updateCompare = (patch: Partial<CompareSlideData>, groupKey?: string) => {
+    if (!element?.compareData) return;
+    const next = { ...element.compareData, ...patch };
+    if (groupKey) updateContent({ compareData: next }, groupKey);
+    else onUpdateElement({ compareData: next });
+  };
+
+  // ---- Map content ----
+  const updateMap = (patch: Partial<NonNullable<SlideElement['mapData']>>, groupKey?: string) => {
+    if (!element?.mapData) return;
+    const next = { ...element.mapData, ...patch };
+    if (groupKey) updateContent({ mapData: next }, groupKey);
+    else onUpdateElement({ mapData: next });
+  };
+  const updateMapRegion = (id: string, patch: Partial<MapRegionData>, groupKey?: string) => {
+    if (!element?.mapData) return;
+    updateMap(
+      { regions: element.mapData.regions.map((r) => (r.id === id ? { ...r, ...patch } : r)) },
+      groupKey
+    );
+  };
+
+  // ---- Chart content ----
+  const updateChart = (patch: Partial<ChartBlockData>, groupKey?: string) => {
     if (!element?.chartData) return;
-    updateChart({
-      items: element.chartData.items.map((it) => (it.id === id ? { ...it, ...patch } : it)),
-    });
+    const next = { ...element.chartData, ...patch };
+    if (groupKey) updateContent({ chartData: next }, groupKey);
+    else onUpdateElement({ chartData: next });
+  };
+  const updateChartItem = (id: string, patch: Partial<ChartItem>, groupKey?: string) => {
+    if (!element?.chartData) return;
+    updateChart(
+      {
+        items: element.chartData.items.map((it) => (it.id === id ? { ...it, ...patch } : it)),
+      },
+      groupKey
+    );
   };
   const addChartItem = () => {
     if (!element?.chartData) return;
@@ -148,15 +267,21 @@ export function InspectorSidebar({
     updateChart({ items: element.chartData.items.filter((it) => it.id !== id) });
   };
 
-  const updateTimeline = (patch: Partial<TimelineBlockData>) => {
+  // ---- Timeline content ----
+  const updateTimeline = (patch: Partial<TimelineBlockData>, groupKey?: string) => {
     if (!element?.timelineData) return;
-    onUpdateElement({ timelineData: { ...element.timelineData, ...patch } });
+    const next = { ...element.timelineData, ...patch };
+    if (groupKey) updateContent({ timelineData: next }, groupKey);
+    else onUpdateElement({ timelineData: next });
   };
-  const updateTimelineItem = (id: string, patch: Partial<TimelineItem>) => {
+  const updateTimelineItem = (id: string, patch: Partial<TimelineItem>, groupKey?: string) => {
     if (!element?.timelineData) return;
-    updateTimeline({
-      items: element.timelineData.items.map((it) => (it.id === id ? { ...it, ...patch } : it)),
-    });
+    updateTimeline(
+      {
+        items: element.timelineData.items.map((it) => (it.id === id ? { ...it, ...patch } : it)),
+      },
+      groupKey
+    );
   };
   const addTimelineItem = () => {
     if (!element?.timelineData) return;
@@ -199,6 +324,411 @@ export function InspectorSidebar({
       {/* Selected Element Controls */}
       {element ? (
         <div className={`divide-y ${dividerCls}`}>
+          {/* ---- Content editor: Quiz (top, above Position & Size) ---- */}
+          {element.type === 'interactive-quiz' && element.quizData && activeQuizQuestion && (
+            <div className="space-y-2.5 p-4" data-mp-content-editor="quiz">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#d97757]">
+                  <ListChecks className="h-3.5 w-3.5" />
+                  NỘI DUNG QUIZ
+                </span>
+                <span className={`text-[10.5px] ${mutedCls}`}>
+                  {quizQuestions.length} câu
+                </span>
+              </div>
+
+              {quizQuestions.length > 1 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {quizQuestions.map((q, idx) => (
+                    <button
+                      key={q.id || idx}
+                      type="button"
+                      onClick={() => selectQuizIdx(idx)}
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                        idx === activeQuizIdx
+                          ? isLight
+                            ? 'border-[#D97757] bg-[#D97757]/15 text-[#8A4025]'
+                            : 'border-[#D97757] bg-[#D97757]/20 text-[#F4C2AD]'
+                          : `${cardCls} hover:border-[#D97757]/50`
+                      }`}
+                      title={`Sửa câu ${idx + 1}`}
+                    >
+                      Câu {idx + 1}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div>
+                <label className={fieldLabelCls}>Nhãn quiz</label>
+                <input
+                  type="text"
+                  value={element.quizData.badge || ''}
+                  onChange={(e) => updateQuizBadge(e.target.value)}
+                  placeholder="VD: QUIZ LỚP HỌC"
+                  className={contentInputCls}
+                />
+              </div>
+
+              <div>
+                <label className={fieldLabelCls}>Câu hỏi</label>
+                <textarea
+                  rows={3}
+                  value={activeQuizQuestion.question}
+                  onChange={(e) => updateQuizQuestionText(e.target.value)}
+                  placeholder="Nhập câu hỏi..."
+                  className={`w-full resize-none rounded-lg border px-2.5 py-1.5 text-[12px] leading-relaxed focus:outline-none ${cardCls}`}
+                />
+              </div>
+
+              <div>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <span className={`text-[11.5px] ${mutedCls}`}>Đáp án</span>
+                  <span className={`text-[10px] ${mutedCls}`}>Chọn ô tròn = đáp án đúng</span>
+                </div>
+                <div className="space-y-1.5">
+                  {activeQuizQuestion.options.map((opt, idx) => {
+                    const isCorrect = opt.id === activeQuizQuestion.correctId;
+                    const letter = opt.label || quizOptionLabel(idx);
+                    return (
+                      <div
+                        key={opt.id}
+                        className={`flex items-center gap-1.5 rounded-lg border px-1.5 py-1 ${
+                          isCorrect
+                            ? isLight
+                              ? 'border-[#D97757]/55 bg-[#D97757]/[0.07]'
+                              : 'border-[#D97757]/55 bg-[#D97757]/10'
+                            : cardCls
+                        }`}
+                      >
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#d97757]/15 text-[10.5px] font-bold text-[#d97757]">
+                          {letter}
+                        </span>
+                        <input
+                          type="text"
+                          value={opt.text}
+                          onChange={(e) => updateQuizOptionText(opt.id, e.target.value)}
+                          placeholder={`Đáp án ${letter}`}
+                          className="min-w-0 flex-1 bg-transparent px-1 py-1 text-[12px] focus:outline-none"
+                        />
+                        <input
+                          type="radio"
+                          name={`quiz-correct-${element.id}`}
+                          checked={isCorrect}
+                          onChange={() => updateQuizCorrect(opt.id)}
+                          className="h-3.5 w-3.5 shrink-0 cursor-pointer accent-[#d97757]"
+                          title={`Đánh dấu ${letter} là đáp án đúng`}
+                          aria-label={`Đánh dấu ${letter} là đáp án đúng`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeQuizOption(opt.id)}
+                          disabled={activeQuizQuestion.options.length <= QUIZ_MIN_OPTIONS}
+                          className="shrink-0 rounded-md p-1 text-[#8c8c8c] transition hover:bg-rose-500/15 hover:text-rose-500 disabled:opacity-30"
+                          title="Xóa đáp án"
+                          aria-label="Xóa đáp án"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  onClick={addQuizOption}
+                  disabled={activeQuizQuestion.options.length >= QUIZ_MAX_OPTIONS}
+                  className={`mt-1.5 ${dashedBtnCls}`}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Thêm đáp án (2–6)</span>
+                </button>
+              </div>
+
+              <div>
+                <label className={fieldLabelCls}>Giải thích (hiện khi chọn đáp án)</label>
+                <textarea
+                  rows={3}
+                  value={activeQuizQuestion.explanation || ''}
+                  onChange={(e) => updateQuizExplanation(e.target.value)}
+                  placeholder="Giải thích đáp án đúng..."
+                  className={`w-full resize-none rounded-lg border px-2.5 py-1.5 text-[12px] leading-relaxed focus:outline-none ${cardCls}`}
+                />
+              </div>
+
+              <p className={`text-[10.5px] leading-relaxed ${mutedCls}`}>
+                Nhấp đúp câu hỏi hoặc đáp án trên canvas để sửa nhanh. Thay đổi tự lưu và gộp thành một bước hoàn tác.
+              </p>
+            </div>
+          )}
+
+          {/* ---- Content editor: Compare ---- */}
+          {element.type === 'interactive-compare' && element.compareData && (
+            <div className="space-y-2.5 p-4" data-mp-content-editor="compare">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#d97757]">
+                  <ArrowLeftRight className="h-3.5 w-3.5" />
+                  NỘI DUNG SO SÁNH
+                </span>
+                <span className={`text-[10.5px] ${mutedCls}`}>Trước / Sau</span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <div>
+                  <label className={fieldLabelCls}>Mốc trước</label>
+                  <input
+                    type="text"
+                    value={element.compareData.beforeYear || ''}
+                    onChange={(e) => updateCompare({ beforeYear: e.target.value }, 'compare-before-year')}
+                    placeholder="VD: 2000"
+                    className={contentInputCls}
+                  />
+                </div>
+                <div>
+                  <label className={fieldLabelCls}>Mốc sau</label>
+                  <input
+                    type="text"
+                    value={element.compareData.afterYear || ''}
+                    onChange={(e) => updateCompare({ afterYear: e.target.value }, 'compare-after-year')}
+                    placeholder="VD: 2025"
+                    className={contentInputCls}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <div>
+                  <label className={fieldLabelCls}>Nhãn trước</label>
+                  <input
+                    type="text"
+                    value={element.compareData.beforeLabel || ''}
+                    onChange={(e) => updateCompare({ beforeLabel: e.target.value }, 'compare-before-label')}
+                    placeholder="VD: Trước thay đổi"
+                    className={contentInputCls}
+                  />
+                </div>
+                <div>
+                  <label className={fieldLabelCls}>Nhãn sau</label>
+                  <input
+                    type="text"
+                    value={element.compareData.afterLabel || ''}
+                    onChange={(e) => updateCompare({ afterLabel: e.target.value }, 'compare-after-label')}
+                    placeholder="VD: Sau thay đổi"
+                    className={contentInputCls}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className={fieldLabelCls}>Chú thích trước</label>
+                <textarea
+                  rows={2}
+                  value={element.compareData.beforeCaption || ''}
+                  onChange={(e) => updateCompare({ beforeCaption: e.target.value }, 'compare-before-caption')}
+                  placeholder="Mô tả trạng thái trước..."
+                  className={`w-full resize-none rounded-lg border px-2.5 py-1.5 text-[12px] leading-relaxed focus:outline-none ${cardCls}`}
+                />
+              </div>
+
+              <div>
+                <label className={fieldLabelCls}>Chú thích sau</label>
+                <textarea
+                  rows={2}
+                  value={element.compareData.afterCaption || ''}
+                  onChange={(e) => updateCompare({ afterCaption: e.target.value }, 'compare-after-caption')}
+                  placeholder="Mô tả trạng thái sau..."
+                  className={`w-full resize-none rounded-lg border px-2.5 py-1.5 text-[12px] leading-relaxed focus:outline-none ${cardCls}`}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* ---- Content editor: Interactive map ---- */}
+          {element.type === 'interactive-map' && element.mapData && (
+            <div className="space-y-2.5 p-4" data-mp-content-editor="map">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#d97757]">
+                  <MapPin className="h-3.5 w-3.5" />
+                  NỘI DUNG BẢN ĐỒ
+                </span>
+                <span className={`text-[10.5px] ${mutedCls}`}>
+                  {element.mapData.regions.length} quốc gia
+                </span>
+              </div>
+
+              <div>
+                <label className={fieldLabelCls}>Tiêu đề bản đồ</label>
+                <input
+                  type="text"
+                  value={element.mapData.title}
+                  onChange={(e) => updateMap({ title: e.target.value }, 'map-title')}
+                  placeholder="VD: Bản đồ tương tác Đông Nam Á"
+                  className={contentInputCls}
+                />
+              </div>
+              <div>
+                <label className={fieldLabelCls}>Mô tả ngắn</label>
+                <input
+                  type="text"
+                  value={element.mapData.subtitle || ''}
+                  onChange={(e) => updateMap({ subtitle: e.target.value }, 'map-subtitle')}
+                  placeholder="VD: Nhấn chọn quốc gia để xem dữ liệu"
+                  className={contentInputCls}
+                />
+              </div>
+
+              <div className="space-y-2">
+                {element.mapData.regions.map((region) => (
+                  <div key={region.id} className={`space-y-1.5 rounded-xl border p-2.5 ${cardCls}`}>
+                    <div className="flex items-center gap-1.5">
+                      <span className="shrink-0 rounded bg-[#d97757]/15 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase text-[#d97757]">
+                        {region.id}
+                      </span>
+                      <input
+                        type="text"
+                        value={region.name}
+                        onChange={(e) =>
+                          updateMapRegion(region.id, { name: e.target.value }, `map-${region.id}-name`)
+                        }
+                        placeholder="Tên quốc gia"
+                        className={`min-w-0 flex-1 rounded-md border px-2 py-1 text-[12px] font-medium focus:outline-none ${cardCls}`}
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <input
+                        type="text"
+                        value={region.capital}
+                        onChange={(e) =>
+                          updateMapRegion(region.id, { capital: e.target.value }, `map-${region.id}-capital`)
+                        }
+                        placeholder="Thủ đô"
+                        className={`min-w-0 rounded-md border px-2 py-1 text-[11.5px] focus:outline-none ${cardCls}`}
+                      />
+                      <input
+                        type="text"
+                        value={region.area}
+                        onChange={(e) =>
+                          updateMapRegion(region.id, { area: e.target.value }, `map-${region.id}-area`)
+                        }
+                        placeholder="Diện tích"
+                        className={`min-w-0 rounded-md border px-2 py-1 text-[11.5px] focus:outline-none ${cardCls}`}
+                      />
+                      <input
+                        type="text"
+                        value={region.population}
+                        onChange={(e) =>
+                          updateMapRegion(
+                            region.id,
+                            { population: e.target.value },
+                            `map-${region.id}-population`
+                          )
+                        }
+                        placeholder="Dân số"
+                        className={`col-span-2 min-w-0 rounded-md border px-2 py-1 text-[11.5px] focus:outline-none ${cardCls}`}
+                      />
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={region.highlight}
+                      onChange={(e) =>
+                        updateMapRegion(region.id, { highlight: e.target.value }, `map-${region.id}-highlight`)
+                      }
+                      placeholder="Điểm nổi bật..."
+                      className={`w-full resize-none rounded-md border px-2 py-1 text-[11.5px] leading-relaxed focus:outline-none ${cardCls}`}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ---- Content editor: Timeline ---- */}
+          {element.type === 'timeline' && element.timelineData && (
+            <div className="space-y-2.5 p-4" data-mp-content-editor="timeline">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#d97757]">
+                  <Clock className="h-3.5 w-3.5" />
+                  NỘI DUNG DÒNG THỜI GIAN
+                </span>
+                <span className={`text-[10.5px] ${mutedCls}`}>
+                  {element.timelineData.items.length} cột mốc
+                </span>
+              </div>
+              <input
+                type="text"
+                value={element.timelineData.badge || ''}
+                onChange={(e) => updateTimeline({ badge: e.target.value }, 'timeline-badge')}
+                placeholder="Nhãn nhỏ (VD: DÒNG THỜI GIAN)"
+                className={contentInputCls}
+              />
+              <input
+                type="text"
+                value={element.timelineData.title}
+                onChange={(e) => updateTimeline({ title: e.target.value }, 'timeline-title')}
+                placeholder="Tiêu đề dòng thời gian"
+                className={`w-full rounded-lg border px-2.5 py-1.5 text-[12.5px] font-medium focus:outline-none ${cardCls}`}
+              />
+              <div className="space-y-2">
+                {element.timelineData.items.map((item, idx) => (
+                  <div key={item.id} className={`space-y-1.5 rounded-xl border p-2.5 ${cardCls}`}>
+                    <div className="flex items-center gap-1.5">
+                      <span className={`w-4 shrink-0 text-center font-mono text-[10.5px] ${mutedCls}`}>{idx + 1}</span>
+                      <input
+                        type="text"
+                        value={item.time}
+                        onChange={(e) =>
+                          updateTimelineItem(item.id, { time: e.target.value }, `timeline-${item.id}-time`)
+                        }
+                        placeholder="Mốc"
+                        className={`w-[74px] shrink-0 rounded-md border px-2 py-1 font-mono text-[11.5px] font-semibold focus:outline-none ${cardCls}`}
+                      />
+                      <input
+                        type="text"
+                        value={item.title}
+                        onChange={(e) =>
+                          updateTimelineItem(item.id, { title: e.target.value }, `timeline-${item.id}-title`)
+                        }
+                        placeholder="Tên cột mốc"
+                        className={`min-w-0 flex-1 rounded-md border px-2 py-1 text-[12px] font-medium focus:outline-none ${cardCls}`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeTimelineItem(item.id)}
+                        disabled={element.timelineData!.items.length <= 2}
+                        className="shrink-0 rounded-md p-1 text-[#8c8c8c] transition hover:bg-rose-500/15 hover:text-rose-500 disabled:opacity-30"
+                        title="Xóa cột mốc"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={item.description || ''}
+                      onChange={(e) =>
+                        updateTimelineItem(
+                          item.id,
+                          { description: e.target.value },
+                          `timeline-${item.id}-desc`
+                        )
+                      }
+                      placeholder="Mô tả ngắn..."
+                      className={`w-full resize-none rounded-md border px-2 py-1 text-[11.5px] leading-relaxed focus:outline-none ${cardCls}`}
+                    />
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={addTimelineItem}
+                disabled={element.timelineData.items.length >= 6}
+                className={dashedBtnCls}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Thêm cột mốc (2–6)</span>
+              </button>
+            </div>
+          )}
+
           {/* Quick actions */}
           <div className="flex items-center justify-between px-4 py-2.5">
             <div className="flex items-center gap-1">
@@ -375,7 +905,7 @@ export function InspectorSidebar({
                   }
                   className={`rounded-lg border px-2.5 py-1.5 font-serif text-[12.5px] italic transition ${
                     element.fontStyle === 'italic'
-                      ? 'border-[#38bdf8]/60 bg-[#38bdf8]/15'
+                      ? 'border-[#d97757]/60 bg-[#d97757]/15'
                       : cardCls
                   }`}
                   title="In nghiêng"
@@ -402,6 +932,53 @@ export function InspectorSidebar({
           )}
 
           {/* Image URL editor */}
+          {element.type === 'custom-interactive' && element.customInteractive && (
+            <div className="space-y-3 p-4">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#d97757]">
+                <Sparkles className="h-3.5 w-3.5" />
+                Khối tương tác AI
+              </div>
+              <div>
+                <label className={`mb-1 block text-[11.5px] ${mutedCls}`}>Tên khối</label>
+                <input
+                  value={element.customInteractive.title || ''}
+                  onChange={(e) =>
+                    onUpdateElement({
+                      customInteractive: {
+                        ...element.customInteractive!,
+                        title: e.target.value,
+                      },
+                    })
+                  }
+                  placeholder="Khối tương tác AI"
+                  className={`w-full rounded-lg border px-2.5 py-1.5 text-[12px] focus:outline-none ${cardCls}`}
+                />
+              </div>
+              {element.customInteractive.prompt && (
+                <p className={`rounded-lg border px-2.5 py-2 text-[11px] leading-relaxed ${borderCls} ${mutedCls}`}>
+                  “{element.customInteractive.prompt}”
+                </p>
+              )}
+              {onRegenerateCustomInteractive && (
+                <button
+                  type="button"
+                  onClick={onRegenerateCustomInteractive}
+                  className={`flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-[12px] font-semibold transition active:scale-[0.98] ${
+                    isLight
+                      ? 'border-[#D97757]/40 bg-[#D97757]/10 text-[#8A4025] hover:bg-[#D97757]/18'
+                      : 'border-[#D97757]/40 bg-[#D97757]/15 text-[#F4C2AD] hover:bg-[#D97757]/25'
+                  }`}
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-[#d97757]" />
+                  <span>Tạo lại bằng AI</span>
+                </button>
+              )}
+              <p className={`text-[10.5px] leading-relaxed ${mutedCls}`}>
+                Khối chạy cô lập trong iframe an toàn. Kéo viền để di chuyển, kéo 8 chấm để đổi kích thước.
+              </p>
+            </div>
+          )}
+
           {element.type === 'image' && (
             <div className="space-y-2.5 p-4">
               <div className={`text-[11px] font-semibold uppercase tracking-wider ${mutedCls}`}>Hình ảnh</div>
@@ -417,7 +994,7 @@ export function InspectorSidebar({
 
           {/* Chart data editor */}
           {element.type === 'chart' && element.chartData && (
-            <div className="space-y-2.5 p-4">
+            <div className="space-y-2.5 p-4" data-mp-content-editor="chart">
               <div className="flex items-center justify-between">
                 <span className={`text-[11px] font-semibold uppercase tracking-wider ${mutedCls}`}>
                   Dữ liệu biểu đồ
@@ -427,14 +1004,14 @@ export function InspectorSidebar({
               <input
                 type="text"
                 value={element.chartData.badge || ''}
-                onChange={(e) => updateChart({ badge: e.target.value })}
+                onChange={(e) => updateChart({ badge: e.target.value }, 'chart-badge')}
                 placeholder="Nhãn nhỏ (VD: BIỂU ĐỒ · 2026)"
                 className={`w-full rounded-lg border px-2.5 py-1.5 text-[12px] focus:outline-none ${cardCls}`}
               />
               <input
                 type="text"
                 value={element.chartData.title}
-                onChange={(e) => updateChart({ title: e.target.value })}
+                onChange={(e) => updateChart({ title: e.target.value }, 'chart-title')}
                 placeholder="Tiêu đề biểu đồ"
                 className={`w-full rounded-lg border px-2.5 py-1.5 text-[12.5px] font-medium focus:outline-none ${cardCls}`}
               />
@@ -442,14 +1019,14 @@ export function InspectorSidebar({
                 <input
                   type="text"
                   value={element.chartData.subtitle || ''}
-                  onChange={(e) => updateChart({ subtitle: e.target.value })}
+                  onChange={(e) => updateChart({ subtitle: e.target.value }, 'chart-subtitle')}
                   placeholder="Mô tả ngắn"
                   className={`min-w-0 rounded-lg border px-2.5 py-1.5 text-[12px] focus:outline-none ${cardCls}`}
                 />
                 <input
                   type="text"
                   value={element.chartData.unit || ''}
-                  onChange={(e) => updateChart({ unit: e.target.value })}
+                  onChange={(e) => updateChart({ unit: e.target.value }, 'chart-unit')}
                   placeholder="Đơn vị"
                   className={`min-w-0 rounded-lg border px-2.5 py-1.5 text-[12px] focus:outline-none ${cardCls}`}
                 />
@@ -461,14 +1038,22 @@ export function InspectorSidebar({
                     <input
                       type="text"
                       value={item.label}
-                      onChange={(e) => updateChartItem(item.id, { label: e.target.value })}
+                      onChange={(e) =>
+                        updateChartItem(item.id, { label: e.target.value }, `chart-${item.id}-label`)
+                      }
                       placeholder="Tên hạng mục"
                       className={`min-w-0 flex-1 rounded-lg border px-2 py-1.5 text-[12px] focus:outline-none ${cardCls}`}
                     />
                     <input
                       type="number"
                       value={item.value}
-                      onChange={(e) => updateChartItem(item.id, { value: Number(e.target.value) || 0 })}
+                      onChange={(e) =>
+                        updateChartItem(
+                          item.id,
+                          { value: Number(e.target.value) || 0 },
+                          `chart-${item.id}-value`
+                        )
+                      }
                       className={`w-[62px] shrink-0 rounded-lg border px-2 py-1.5 text-right font-mono text-[12px] focus:outline-none ${cardCls}`}
                     />
                     <button
@@ -493,78 +1078,6 @@ export function InspectorSidebar({
               <p className={`text-[11px] leading-relaxed ${mutedCls}`}>
                 Giá trị có thể âm hoặc dương. Biểu đồ tự chuẩn hóa theo giá trị lớn nhất.
               </p>
-            </div>
-          )}
-
-          {/* Timeline data editor */}
-          {element.type === 'timeline' && element.timelineData && (
-            <div className="space-y-2.5 p-4">
-              <div className="flex items-center justify-between">
-                <span className={`text-[11px] font-semibold uppercase tracking-wider ${mutedCls}`}>
-                  Dữ liệu dòng thời gian
-                </span>
-                <span className={`text-[10.5px] ${mutedCls}`}>{element.timelineData.items.length} cột mốc</span>
-              </div>
-              <input
-                type="text"
-                value={element.timelineData.badge || ''}
-                onChange={(e) => updateTimeline({ badge: e.target.value })}
-                placeholder="Nhãn nhỏ (VD: DÒNG THỜI GIAN)"
-                className={`w-full rounded-lg border px-2.5 py-1.5 text-[12px] focus:outline-none ${cardCls}`}
-              />
-              <input
-                type="text"
-                value={element.timelineData.title}
-                onChange={(e) => updateTimeline({ title: e.target.value })}
-                placeholder="Tiêu đề dòng thời gian"
-                className={`w-full rounded-lg border px-2.5 py-1.5 text-[12.5px] font-medium focus:outline-none ${cardCls}`}
-              />
-              <div className="space-y-2">
-                {element.timelineData.items.map((item, idx) => (
-                  <div key={item.id} className={`space-y-1.5 rounded-xl border p-2.5 ${cardCls}`}>
-                    <div className="flex items-center gap-1.5">
-                      <span className={`w-4 shrink-0 text-center font-mono text-[10.5px] ${mutedCls}`}>{idx + 1}</span>
-                      <input
-                        type="text"
-                        value={item.time}
-                        onChange={(e) => updateTimelineItem(item.id, { time: e.target.value })}
-                        placeholder="Mốc"
-                        className={`w-[74px] shrink-0 rounded-md border px-2 py-1 font-mono text-[11.5px] font-semibold focus:outline-none ${cardCls}`}
-                      />
-                      <input
-                        type="text"
-                        value={item.title}
-                        onChange={(e) => updateTimelineItem(item.id, { title: e.target.value })}
-                        placeholder="Tên cột mốc"
-                        className={`min-w-0 flex-1 rounded-md border px-2 py-1 text-[12px] font-medium focus:outline-none ${cardCls}`}
-                      />
-                      <button
-                        onClick={() => removeTimelineItem(item.id)}
-                        disabled={element.timelineData!.items.length <= 2}
-                        className="shrink-0 rounded-md p-1 text-[#8c8c8c] transition hover:bg-rose-500/15 hover:text-rose-500 disabled:opacity-30"
-                        title="Xóa cột mốc"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                    <textarea
-                      rows={2}
-                      value={item.description || ''}
-                      onChange={(e) => updateTimelineItem(item.id, { description: e.target.value })}
-                      placeholder="Mô tả ngắn..."
-                      className={`w-full resize-none rounded-md border px-2 py-1 text-[11.5px] leading-relaxed focus:outline-none ${cardCls}`}
-                    />
-                  </div>
-                ))}
-              </div>
-              <button
-                onClick={addTimelineItem}
-                disabled={element.timelineData.items.length >= 6}
-                className={`flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed px-2.5 py-1.5 text-[12px] font-medium transition disabled:opacity-40 ${isLight ? 'border-[#D4D4D4] text-[#404040] hover:bg-black/5' : 'border-white/15 text-[#c7c2b9] hover:bg-white/10'}`}
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Thêm cột mốc (2–6)</span>
-              </button>
             </div>
           )}
 
@@ -686,6 +1199,44 @@ export function InspectorSidebar({
       ) : (
         /* Slide & Theme Settings when no element is selected */
         <div className={`divide-y ${dividerCls}`}>
+          {/* Compact one-line AI prompt for editing the current slide */}
+          {onApplySlideAI && (
+            <div className="space-y-2 p-4">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#d97757]">
+                  <Sparkles className="h-3 w-3" />
+                  Sửa slide bằng AI
+                </span>
+                <span className={`text-[10px] ${mutedCls}`}>
+                  {hasDirectAI ? 'BYOK trực tiếp' : 'Copy prompt'}
+                </span>
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  submitSlideAi();
+                }}
+                className={`flex items-center gap-1 rounded-xl border p-1 transition focus-within:border-[#d97757]/60 ${cardCls}`}
+              >
+                <input
+                  value={slideAiPrompt}
+                  onChange={(e) => setSlideAiPrompt(e.target.value)}
+                  disabled={slideAiBusy}
+                  placeholder="VD: Viết ngắn gọn hơn, nhấn mạnh số liệu..."
+                  className="min-w-0 flex-1 bg-transparent px-2 py-1 text-[12px] focus:outline-none disabled:opacity-60"
+                />
+                <button
+                  type="submit"
+                  disabled={!slideAiPrompt.trim() || slideAiBusy}
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#d97757] text-white transition hover:bg-[#c8664a] disabled:cursor-not-allowed disabled:opacity-40"
+                  title={hasDirectAI ? 'Áp dụng chỉnh sửa AI cho slide này' : 'Sao chép Prompt sửa slide'}
+                >
+                  {slideAiBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                </button>
+              </form>
+            </div>
+          )}
+
           {/* Friendly guidance */}
           <div className={`px-4 py-3 text-[12px] leading-relaxed ${mutedCls}`}>
             Nhấn vào phần tử trên slide để chỉnh phông chữ, màu & hiệu ứng — hoặc nhấn đúp chữ để gõ trực tiếp.
@@ -720,8 +1271,8 @@ export function InspectorSidebar({
               onClick={onReplaceLayout}
               className={`flex w-full items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-[12px] font-medium transition active:scale-[0.98] ${
                 isLight
-                  ? 'border-[#DCDCDC] bg-white text-[#1A1A1A] hover:border-[#B5B5B5] hover:bg-[#F7F7F7]'
-                  : 'border-white/10 bg-[#161616] text-[#E5E1D8] hover:border-white/25 hover:bg-white/5'
+                  ? 'border-[#D97757]/35 bg-[#D97757]/10 text-[#8A4025] hover:border-[#D97757]/55 hover:bg-[#D97757]/15'
+                  : 'border-[#D97757]/35 bg-[#D97757]/12 text-[#F0B49D] hover:border-[#D97757]/55 hover:bg-[#D97757]/18'
               }`}
               title="Chọn bố cục dựng sẵn cho slide này"
             >
@@ -748,7 +1299,7 @@ export function InspectorSidebar({
                     onClick={() => handleSelectTransition(tr)}
                     className={`relative flex items-center justify-center gap-1 rounded-lg border px-1.5 py-1.5 text-[11px] font-medium transition active:scale-95 ${
                       active
-                        ? 'border-[#38bdf8]/60 bg-[#38bdf8]/15'
+                        ? 'border-[#d97757]/60 bg-[#d97757]/15'
                         : cardCls
                     }`}
                   >
@@ -812,7 +1363,7 @@ export function InspectorSidebar({
                     key={t.id}
                     onClick={() => handleThemeClick(t.id, false)}
                     className={`flex w-full items-center justify-between rounded-xl border px-2.5 py-2 text-left transition ${
-                      active ? 'border-[#38bdf8]/60 bg-[#38bdf8]/10' : cardCls
+                      active ? 'border-[#d97757]/60 bg-[#d97757]/10' : cardCls
                     }`}
                   >
                     <div className="min-w-0">

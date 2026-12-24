@@ -189,7 +189,7 @@ function buildPhotoSplit(t: ThemePalette, side: 'left' | 'right', index: number)
   const textW = 652;
   const photoX = isRight ? 756 : 24;
   const elements: SlideElement[] = [
-    imageEl({ x: photoX, y: 24, w: 500, h: 672, src: EDITORIAL_PHOTOS[1], alt: 'Ảnh minh họa nội dung', borderRadius: 28, entrance: 'blur-scale' }),
+    imageEl({ x: photoX, y: 24, w: 500, h: 640, src: EDITORIAL_PHOTOS[1], alt: 'Ảnh minh họa nội dung', borderRadius: 28, entrance: 'blur-scale' }),
     textEl(
       {
         x: textX,
@@ -265,12 +265,12 @@ function buildArchNumber(t: ThemePalette, index: number): SlideElement[] {
     textEl(
       {
         x: 56,
-        y: 168,
-        w: 250,
-        h: 310,
+        y: 190,
+        w: 272,
+        h: 260,
         text: num,
         fontFamily: t.headingFont,
-        fontSize: 220,
+        fontSize: num.length >= 2 ? 190 : 230,
         fontWeight: 700,
         lineHeight: 1,
         color: t.accent,

@@ -1,11 +1,13 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { SlideElement, ThemePalette } from '../types/deck';
+import { QuizBlockData, SlideElement, ThemePalette } from '../types/deck';
+import { QuizInlineEditField, QuizInlineEditTarget } from '../data/quizUtils';
 import { getFontStack } from '../data/themes';
 import { InteractiveMap } from './blocks/InteractiveMap';
 import { BeforeAfterSlider } from './blocks/BeforeAfterSlider';
 import { ClassroomQuiz } from './blocks/ClassroomQuiz';
 import { BarChartBlock } from './blocks/BarChartBlock';
 import { TimelineBlock } from './blocks/TimelineBlock';
+import { wrapCustomInteractiveSrcdoc } from '../services/aiClient';
 
 interface SlideElementViewProps {
   element: SlideElement;
@@ -14,6 +16,13 @@ interface SlideElementViewProps {
   isEditing?: boolean;
   onTextChange?: (text: string) => void;
   onBlurText?: () => void;
+  /** Quiz inline editing (editor canvas only) */
+  quizEditTarget?: QuizInlineEditTarget | null;
+  onQuizDataChange?: (next: QuizBlockData, groupKey: string) => void;
+  onQuizEditEnd?: () => void;
+  onQuizRequestEdit?: (field: QuizInlineEditField, optionId?: string) => void;
+  quizQuestionIndex?: number;
+  onQuizQuestionIndexChange?: (index: number) => void;
   className?: string;
   style?: React.CSSProperties;
 }
@@ -25,6 +34,12 @@ export function SlideElementView({
   isEditing = false,
   onTextChange,
   onBlurText,
+  quizEditTarget = null,
+  onQuizDataChange,
+  onQuizEditEnd,
+  onQuizRequestEdit,
+  quizQuestionIndex,
+  onQuizQuestionIndexChange,
   className = '',
   style,
 }: SlideElementViewProps) {
@@ -54,7 +69,7 @@ export function SlideElementView({
     return (
       <div
         className={`h-full w-full overflow-hidden ${className}`}
-        style={{ borderRadius, backgroundColor: theme.surfaceAlt, ...style }}
+        style={{ borderRadius, backgroundColor: el.background ?? theme.surfaceAlt, ...style }}
       >
         {el.src ? (
           <img
@@ -114,7 +129,42 @@ export function SlideElementView({
   if (el.type === 'interactive-quiz' && el.quizData) {
     return (
       <div className={`h-full w-full ${className}`} style={{ borderRadius, ...style }}>
-        <ClassroomQuiz data={el.quizData} theme={theme} interactive={interactive} />
+        <ClassroomQuiz
+          data={el.quizData}
+          theme={theme}
+          interactive={interactive}
+          editTarget={quizEditTarget}
+          onDataChange={onQuizDataChange}
+          onEditEnd={onQuizEditEnd}
+          onRequestEdit={onQuizRequestEdit}
+          questionIndex={quizQuestionIndex}
+          onQuestionIndexChange={onQuizQuestionIndexChange}
+        />
+      </div>
+    );
+  }
+
+  if (el.type === 'custom-interactive' && el.customInteractive) {
+    const srcDoc = wrapCustomInteractiveSrcdoc(el.customInteractive.html, theme);
+    return (
+      <div
+        className={`h-full w-full overflow-hidden ${className}`}
+        style={{
+          borderRadius: borderRadius || 16,
+          backgroundColor: el.background || theme.surface,
+          border:
+            el.borderWidth && el.borderWidth > 0
+              ? `${el.borderWidth}px solid ${el.borderColor || theme.border}`
+              : `1px solid ${el.borderColor || theme.border}`,
+          ...style,
+        }}
+      >
+        <iframe
+          title={el.customInteractive.title || 'Khối tương tác AI'}
+          srcDoc={srcDoc}
+          sandbox="allow-scripts"
+          className={`h-full w-full border-0 ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
+        />
       </div>
     );
   }

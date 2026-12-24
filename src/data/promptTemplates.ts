@@ -124,7 +124,7 @@ export function buildJsonSchemaSnippet(themeId: PromptRequest['themeId']): strin
         {
           "id": "split-photo",
           "type": "image",
-          "x": 756, "y": 24, "w": 500, "h": 672,
+          "x": 756, "y": 24, "w": 500, "h": 640,
           "src": "https://picsum.photos/seed/tu-khoa-khac/900/1200",
           "alt": "Mô tả ảnh",
           "borderRadius": 28, "objectFit": "cover",
@@ -176,7 +176,7 @@ export function buildJsonSchemaSnippet(themeId: PromptRequest['themeId']): strin
 export function buildHighCraftPrompt(req: PromptRequest): string {
   const theme = getTheme(req.themeId);
   const interactiveClause = req.includeInteractive
-    ? `\n- Include at least 1 interactive block slide (element type "interactive-quiz" with quizData: { badge, question, options:[{id,label,text}], correctId, explanation }). Optionally use "interactive-compare" (compareData: { title, beforeLabel, afterLabel, beforeCaption, afterCaption, beforeYear, afterYear, theme: "forest" }) or "interactive-map" (mapData: { title, subtitle, regions:[{id:"vn", name, capital, area, population, highlight}] }) when geographically relevant (supported region ids: th, vn, ph, sg, id).`
+    ? `\n- Include at least 1 interactive block slide (element type "interactive-quiz" with quizData: { badge, question, options:[{id,label,text}], correctId, explanation, questions?: [{ question, options:[{id,label,text}], correctId, explanation }] } — use "questions" for a multi-question round with live score). Optionally use "interactive-compare" (compareData: { title, beforeLabel, afterLabel, beforeCaption, afterCaption, beforeYear, afterYear, theme: "forest" }) or "interactive-map" (mapData: { title, subtitle, regions:[{id:"vn", name, capital, area, population, highlight}] }) when geographically relevant (supported region ids: th, vn, ph, sg, id).`
     : '';
 
   return `Bạn là một giám đốc nghệ thuật & thiết kế slide theo phong cách tạp chí biên tập (editorial).
@@ -204,7 +204,7 @@ PHONG CÁCH BẮT BUỘC — "EDITORIAL PHOTO-SPLIT" (giống bài mẫu Lớp 7
 
 CÔNG THỨC BỐ CỤC (mỗi slide chọn một công thức khác nhau, TUYỆT ĐỐI không lặp layout):
 1. Bìa ảnh toàn màn: image 0,0,1280,720 + shape gradient tối + kicker (13–14px, letterSpacing 2.3, màu accent) + tiêu đề 54–60px trắng "word-roll" + đoạn dẫn 21px + dòng tên diễn giả ở y≈678.
-2. Ảnh chia phải / trái: image 756,24,500,672 (hoặc 24,24,500,672) bo góc 28; cột chữ rộng 652 bên còn lại: kicker, tiêu đề 42px "word-roll", 3–4 mục gạch đầu dòng (mỗi mục gồm shape đường kẻ 1px + text 20px, cách nhau ~96px theo trục y).
+2. Ảnh chia phải / trái: image 756,24,500,640 (hoặc 24,24,500,640) bo góc 28; cột chữ rộng 652 bên còn lại: kicker, tiêu đề 42px "word-roll", 3–4 mục gạch đầu dòng (mỗi mục gồm shape đường kẻ 1px + text 20px, cách nhau ~96px theo trục y).
 3. Số lớn + ảnh vòm: text số 200–230px màu accent "count-up" ở trái (x≈56); ảnh vòm 306×604 bo góc 153 ở phải (x=926); cột tiêu đề 42px + 3 mục ở giữa (x=340, rộng 560).
 4. Ảnh nền + danh sách: image 0,0,1280,720 + gradient tối "linear-gradient(90deg, rgba(12,18,14,0.96) 42%, rgba(12,18,14,0.22) 100%)" + tiêu đề trắng + 4 mục chữ trắng, đường kẻ rgba(255,255,255,0.25).
 5. Ảnh trên + 3 cột: image 24,24,1232,316 bo góc 28; tiêu đề 36px ở y≈394; 3 cột ý chính (x = 64, 456, 848; rộng 360) mỗi cột có đường kẻ + tiêu đề phụ 23px + mô tả 19px.
@@ -218,7 +218,7 @@ QUY TẮC NỘI DUNG:
 3. Giữ lại cùng giá trị \`id\` / \`morphId\` cho 2–3 phần tử giữa hai slide liền kề để kích hoạt hiệu ứng **Morph / Magic Move**.
 4. Dùng \`transition\` đa dạng kiểu Apple Keynote: "fade", "blur", "push3d", "curtain", "parallax", "zoom", "slide", "morph".
 5. Mỗi slide đều có \`notes\` (lời dẫn thuyết trình 2–4 câu tự nhiên cho giáo viên/diễn giả, như phần <aside> trong bài mẫu).
-6. Element \`entrance\`: chọn trong "none" | "fade-in" | "fade-up" | "blur-up" | "blur-scale" | "float-in" | "mask-reveal" | "slide-left" | "slide-right" | "scale-in" | "pop" | "word-roll" | "count-up".${interactiveClause}
+6. Element \`entrance\`: chọn trong "none" | "fade-in" | "fade-up" | "blur-up" | "blur-scale" | "float-in" | "mask-reveal" | "slide-left" | "slide-right" | "scale-in" | "pop" | "word-roll" | "count-up" | "flip-in" | "tilt-in" | "zoom-out" | "drop-in" | "wipe-up".${interactiveClause}
 7. Với chữ tối trên nền ảnh, luôn thêm lớp shape gradient tối phía sau để bảo đảm độ tương phản.
 
 CẤU TRÚC JSON MẪU:

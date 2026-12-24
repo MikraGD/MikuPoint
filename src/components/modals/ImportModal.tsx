@@ -63,8 +63,8 @@ export function ImportModal({ open, onClose, onImportDeck }: ImportModalProps) {
             className="flex w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/15 bg-[#141413] px-4 py-6 text-center transition hover:border-[#d97757]/50 hover:bg-[#191816]"
           >
             <Upload className="h-5 w-5 text-[#d97757]" />
-            <span className="text-[13px] font-medium text-[#e5e1d8]">Chọn file .json hoặc .html từ MikuPoint</span>
-            <span className="text-[11.5px] text-[#7c776f]">Dữ liệu chỉ xử lý cục bộ trên trình duyệt</span>
+            <span className="text-[13px] font-medium text-[#e5e1d8]">Chọn file .json hoặc .html (MikuPoint / HTML thuyết trình)</span>
+            <span className="text-[11.5px] text-[#7c776f]">HTML dạng bài mẫu Lớp 7/3 được tự động chuyển thành slide có thể chỉnh sửa</span>
           </button>
           <input
             ref={fileRef}
@@ -78,7 +78,7 @@ export function ImportModal({ open, onClose, onImportDeck }: ImportModalProps) {
           />
 
           <div className="relative text-center text-[11px] uppercase tracking-wider text-[#6f6a63]">
-            hoặc dán JSON trực tiếp
+            hoặc dán JSON / mã HTML trực tiếp
           </div>
 
           <textarea
@@ -87,7 +87,7 @@ export function ImportModal({ open, onClose, onImportDeck }: ImportModalProps) {
               setText(e.target.value);
               if (error) setError('');
             }}
-            placeholder='{ "title": "...", "slides": [ ... ] }'
+            placeholder='{ "title": "...", "slides": [ ... ] }  hoặc  <section class="slide">...</section>'
             className="h-[140px] w-full resize-none rounded-xl border border-white/10 bg-[#121211] p-3.5 font-mono text-[12px] text-[#f3f1ec] placeholder:text-[#5c5852] focus:border-[#d97757]/60 focus:outline-none"
           />
 

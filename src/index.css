@@ -91,6 +91,40 @@
   animation: uiPopIn 240ms var(--ease-apple) both;
 }
 
+/* Animated Miku AI editing cursor: accent highlight pulse + word-by-word text reveal */
+@keyframes aiHighlightPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 4px rgba(217, 119, 87, 0.16), 0 0 24px rgba(217, 119, 87, 0.36);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(217, 119, 87, 0.1), 0 0 38px rgba(217, 119, 87, 0.55);
+  }
+}
+
+.ai-highlight-glow {
+  animation: aiHighlightPulse 1300ms ease-in-out infinite;
+}
+
+@keyframes aiWordIn {
+  0% {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translate3d(0, 7px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.ai-word-in {
+  display: inline-block;
+  animation: aiWordIn 320ms var(--ease-apple) both;
+  will-change: transform, opacity, filter;
+}
+
 /* =========================================================
    ELEMENT ENTRANCE ANIMATIONS (Apple Keynote choreography)
    ========================================================= */
@@ -243,6 +277,82 @@
 }
 .el-enter-pop {
   animation: elPop 580ms var(--ease-spring) both;
+}
+
+@keyframes elFlipIn {
+  from {
+    opacity: 0;
+    transform: perspective(1200px) rotateY(72deg);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(1200px) rotateY(0deg);
+  }
+}
+
+@keyframes elTiltIn {
+  from {
+    opacity: 0;
+    transform: perspective(1200px) rotateX(-24deg) translate3d(0, 44px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(1200px) rotateX(0deg) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes elZoomOut {
+  from {
+    opacity: 0;
+    transform: scale(1.16);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes elDropIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -56px, 0);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes elWipeUp {
+  from {
+    opacity: 0.01;
+    clip-path: inset(100% 0% 0% 0%);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0% 0% 0% 0%);
+  }
+}
+
+.el-enter-flip-in {
+  animation: elFlipIn 780ms var(--ease-apple) both;
+  transform-origin: left center;
+}
+.el-enter-tilt-in {
+  animation: elTiltIn 760ms var(--ease-apple) both;
+}
+.el-enter-zoom-out {
+  animation: elZoomOut 820ms var(--ease-apple) both;
+}
+.el-enter-drop-in {
+  animation: elDropIn 720ms var(--ease-spring) both;
+}
+.el-enter-wipe-up {
+  animation: elWipeUp 720ms var(--ease-apple) both;
 }
 
 /* Word-by-word title reveal (editorial magazine style) */
@@ -480,27 +590,37 @@
 
 /* Studio light/dark smooth palette helpers */
 :root {
-  --studio-bg: #0a0a0a;
-  --studio-sidebar: #080808;
-  --studio-surface: #141414;
-  --studio-elevated: #1c1c1c;
-  --studio-border: #1f1f1f;
-  --studio-border-strong: #2e2e2e;
-  --studio-text: #f5f5f5;
-  --studio-muted: #9a9a9a;
-  --studio-subtle: #666666;
+  --studio-bg: #262624;
+  --studio-sidebar: #1f1e1d;
+  --studio-surface: #30302e;
+  --studio-elevated: #353532;
+  --studio-border: #2f2e2b;
+  --studio-border-strong: #3d3b37;
+  --studio-text: #faf9f5;
+  --studio-muted: #a6a198;
+  --studio-subtle: #7d7971;
 }
 
 html.studio-light {
-  --studio-bg: #fafafa;
-  --studio-sidebar: #f4f4f4;
+  /* Claude-web inspired warm cream palette */
+  --studio-bg: #faf9f5;
+  --studio-sidebar: #f0eee6;
   --studio-surface: #ffffff;
-  --studio-elevated: #f5f5f5;
-  --studio-border: #e5e5e5;
-  --studio-border-strong: #d4d4d4;
-  --studio-text: #0f0f0f;
-  --studio-muted: #5c5c5c;
-  --studio-subtle: #8c8c8c;
+  --studio-elevated: #fffdf8;
+  --studio-border: #e5e2d9;
+  --studio-border-strong: #d5d0c4;
+  --studio-text: #141413;
+  --studio-muted: #6b6860;
+  --studio-subtle: #8c887e;
+}
+
+/* Horizontal quick-animation dock scroll without a visible scrollbar */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Accessible reduced motion */

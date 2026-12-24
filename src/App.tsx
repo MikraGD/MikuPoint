@@ -223,8 +223,8 @@ export default function App() {
     <div
       className={`flex h-full w-full overflow-hidden transition-colors ${
         settings.studioMode === 'light'
-          ? 'bg-[#FAFAFA] text-[#0F0F0F]'
-          : 'bg-[#0A0A0A] text-[#F5F5F5]'
+          ? 'bg-[#FAF9F5] text-[#141413]'
+          : 'bg-[#262624] text-[#FAF9F5]'
       }`}
     >
       {view !== 'present' && (
@@ -245,6 +245,12 @@ export default function App() {
           onDeleteDeck={handleDeleteDeck}
           onOpenApiKey={() => setApiKeyOpen(true)}
           onOpenPricing={() => openPricing()}
+          onToggleStudioMode={() =>
+            setSettings((s) => ({
+              ...s,
+              studioMode: s.studioMode === 'dark' ? 'light' : 'dark',
+            }))
+          }
         />
       )}
 
@@ -279,6 +285,8 @@ export default function App() {
           }}
           onRequirePro={(f) => openPricing(f)}
           onToast={toast}
+          onOpenImport={() => setImportOpen(true)}
+          onOpenApiKey={() => setApiKeyOpen(true)}
         />
       )}
 
