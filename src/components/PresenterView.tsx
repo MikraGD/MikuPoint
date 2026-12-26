@@ -73,6 +73,8 @@ export function PresenterView({
   const [prevIndex, setPrevIndex] = useState<number | null>(null);
   const [direction, setDirection] = useState<'next' | 'prev'>('next');
   const [replayKey, setReplayKey] = useState(0);
+  const [exiting, setExiting] = useState(false);
+  const exitTimerRef = useRef<number | null>(null);
   const [showNotes, setShowNotes] = useState(false);
   const [showGrid, setShowGrid] = useState(false);
   const [showToc, setShowToc] = useState(false);
@@ -332,6 +334,36 @@ export function PresenterView({
 
   const goTo = (target: number) => {
     const clamped = Math.max(0, Math.min(deck.slides.length - 1, target));
+    if (clamped === index && !exiting) {
+      setShowToc(false);
+      return;
+    }
+    // Rapid Next/Prev: drop the pending exit and switch immediately so input never lags.
+    if (exitTimerRef.current !== null) {
+      window.clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = null;
+      setExiting(false);
+      commitGoTo(clamped);
+      return;
+    }
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const hasExit =
+      !reduced && slide.elements.some((el) => el.exit && el.exit !== 'none');
+    if (!hasExit || clamped === index) {
+      commitGoTo(clamped);
+      return;
+    }
+    setExiting(true);
+    exitTimerRef.current = window.setTimeout(() => {
+      exitTimerRef.current = null;
+      setExiting(false);
+      commitGoTo(clamped);
+    }, 350);
+  };
+
+  const commitGoTo = (clamped: number) => {
     if (clamped === index) {
       setShowToc(false);
       return;
@@ -343,6 +375,13 @@ export function PresenterView({
     setShowToc(false);
     setBlackout(false);
   };
+
+  // Never leave an exit timer running after unmount
+  useEffect(() => {
+    return () => {
+      if (exitTimerRef.current !== null) window.clearTimeout(exitTimerRef.current);
+    };
+  }, []);
 
   const toggleAutoPlay = () => {
     const next = !autoPlay;
@@ -507,6 +546,12 @@ export function PresenterView({
                   ? Math.min(360, elIdx * 52)
                   : 0;
               const kenBurns = el.type === 'image' && Boolean(el.src) ? 'el-kenburns' : '';
+              const emphasisClass =
+                !exiting && el.emphasis && el.emphasis !== 'none'
+                  ? `el-emphasis-${el.emphasis}`
+                  : '';
+              const exitClass =
+                exiting && el.exit && el.exit !== 'none' ? `el-exit-${el.exit}` : '';
 
               return (
                 <div
@@ -514,7 +559,7 @@ export function PresenterView({
                   ref={(node) => {
                     elRefs.current[el.id] = node;
                   }}
-                  className={`${entranceClass} ${kenBurns}`.trim()}
+                  className={`${entranceClass} ${emphasisClass} ${exitClass} ${kenBurns}`.trim()}
                   style={{
                     position: 'absolute',
                     left: el.x,
@@ -524,6 +569,10 @@ export function PresenterView({
                     opacity: el.opacity ?? 1,
                     transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
                     animationDelay: delayMs ? `${delayMs}ms` : undefined,
+                    animationDuration:
+                      entranceClass && el.entranceDuration
+                        ? `${el.entranceDuration}ms`
+                        : undefined,
                   }}
                 >
                   <SlideElementView element={el} theme={theme} interactive />

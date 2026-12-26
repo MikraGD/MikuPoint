@@ -386,6 +386,260 @@
   animation: elFadeIn 420ms var(--ease-apple) both;
 }
 
+/* =========================================================
+   GPU-COMPOSITED ENTRANCES (transform / opacity / clip-path)
+   ========================================================= */
+@keyframes elRiseBlur {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0) scale(0.985);
+    filter: blur(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes elClipRevealLeft {
+  from {
+    opacity: 0.4;
+    clip-path: inset(0% 100% 0% 0%);
+    transform: translate3d(-14px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0% 0% 0% 0%);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes elClipRevealUp {
+  from {
+    opacity: 0.4;
+    clip-path: inset(100% 0% 0% 0%);
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0% 0% 0% 0%);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes elPopSoft {
+  0% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.012);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes elZoomOutSettle {
+  from {
+    opacity: 0;
+    transform: scale(1.1);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.el-enter-rise-blur {
+  animation: elRiseBlur 760ms var(--ease-apple) both;
+  will-change: transform, opacity, filter;
+}
+.el-enter-clip-reveal-left {
+  animation: elClipRevealLeft 720ms var(--ease-apple) both;
+}
+.el-enter-clip-reveal-up {
+  animation: elClipRevealUp 720ms var(--ease-apple) both;
+}
+.el-enter-pop-soft {
+  animation: elPopSoft 620ms var(--ease-spring) both;
+}
+.el-enter-zoom-out-settle {
+  animation: elZoomOutSettle 780ms var(--ease-apple) both;
+}
+
+/* =========================================================
+   EMPHASIS (looping, infinite, non-blocking)
+   ========================================================= */
+@keyframes elFloatGentle {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -7px, 0);
+  }
+}
+
+@keyframes elPulseSoft {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.025);
+    opacity: 0.94;
+  }
+}
+
+@keyframes elGlowBreathe {
+  0%,
+  100% {
+    filter: brightness(1);
+    opacity: 1;
+  }
+  50% {
+    filter: brightness(1.14);
+    opacity: 0.92;
+  }
+}
+
+@keyframes elShakeSoft {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  25% {
+    transform: translate3d(-2px, 0, 0);
+  }
+  75% {
+    transform: translate3d(2px, 0, 0);
+  }
+}
+
+@keyframes elShimmer {
+  0% {
+    opacity: 0.82;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.82;
+  }
+}
+
+.el-emphasis-float-gentle {
+  animation: elFloatGentle 4.2s ease-in-out infinite;
+}
+.el-emphasis-pulse-soft {
+  animation: elPulseSoft 2.8s ease-in-out infinite;
+}
+.el-emphasis-glow-breathe {
+  animation: elGlowBreathe 3.4s ease-in-out infinite;
+}
+.el-emphasis-shake-soft {
+  animation: elShakeSoft 2.4s ease-in-out infinite;
+}
+.el-emphasis-shimmer {
+  animation: elShimmer 2.6s ease-in-out infinite;
+}
+
+/* =========================================================
+   EXITS (one-shot, plays before the slide leaves)
+   ========================================================= */
+@keyframes elFadeDownOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0);
+  }
+}
+
+@keyframes elScaleOutSoft {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@keyframes elSlideRightOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(48px, 0, 0);
+  }
+}
+
+@keyframes elBlurOut {
+  from {
+    opacity: 1;
+    filter: blur(0px);
+  }
+  to {
+    opacity: 0;
+    filter: blur(12px);
+  }
+}
+
+@keyframes elWipeDownOut {
+  from {
+    opacity: 1;
+    clip-path: inset(0% 0% 0% 0%);
+  }
+  to {
+    opacity: 0.4;
+    clip-path: inset(0% 0% 100% 0%);
+  }
+}
+
+.el-exit-fade-down-out {
+  animation: elFadeDownOut 320ms var(--ease-apple) both;
+}
+.el-exit-scale-out-soft {
+  animation: elScaleOutSoft 320ms var(--ease-apple) both;
+}
+.el-exit-slide-right-out {
+  animation: elSlideRightOut 320ms var(--ease-apple) both;
+}
+.el-exit-blur-out {
+  animation: elBlurOut 340ms var(--ease-apple) both;
+}
+.el-exit-wipe-down-out {
+  animation: elWipeDownOut 340ms var(--ease-apple) both;
+}
+
+/* Exiting state freezes the emphasis loop so the exit reads as a single motion */
+.el-exiting {
+  pointer-events: none;
+}
+.el-exiting.el-emphasis-float-gentle,
+.el-exiting.el-emphasis-pulse-soft,
+.el-exiting.el-emphasis-glow-breathe,
+.el-exiting.el-emphasis-shake-soft,
+.el-exiting.el-emphasis-shimmer {
+  animation: none !important;
+}
+
+/* Reveal-sequence stagger helper: --i drives the delay in order */
+.el-stagger {
+  animation-delay: calc(var(--i, 0) * 90ms + var(--stagger-base, 0ms));
+}
+
 /* Slow Ken Burns settle on slide photos while presenting */
 @keyframes mpKenBurns {
   from {

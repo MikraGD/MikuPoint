@@ -34,12 +34,17 @@ import {
   X,
   Check,
 } from 'lucide-react';
-import { AppSettings, Deck, EntranceType, Slide, SlideElement, ThemeId, TransitionType } from '../types/deck';
+import { AppSettings, Deck, EmphasisType, EntranceType, ExitType, Slide, SlideElement, ThemeId, TransitionType } from '../types/deck';
 import { QUINT_THEMES, STAGE_HEIGHT, STAGE_WIDTH, getFontStack, getTheme } from '../data/themes';
 import {
   QUICK_ENTRANCE_PRESETS,
   QUICK_TRANSITION_PRESETS,
+  ENTRANCE_DURATION_PRESETS,
+  STAGGER_PRESETS,
+  StaggerMode,
   entranceLabel,
+  exitOption,
+  staggerOrder,
   transitionIsPro,
   transitionLabel,
 } from '../data/animations';
@@ -63,7 +68,7 @@ import { ProFeature } from '../services/entitlements';
 import { SlideElementView } from './SlideElementView';
 import { InspectorSidebar } from './InspectorSidebar';
 import { LayoutPickerModal } from './modals/LayoutPickerModal';
-import { AnimationPickerModal } from './modals/AnimationPickerModal';
+import { AnimationPickerModal, AnimationPickerTab } from './modals/AnimationPickerModal';
 import { CustomInteractiveModal } from './modals/CustomInteractiveModal';
 import { QuintMotif } from './ui/QuintMotif';
 import { LockBadge } from './ui/LockBadge';
@@ -254,10 +259,11 @@ export function EditorView({
   const [manualZoom, setManualZoom] = useState<number | null>(null);
   const [replayNonce, setReplayNonce] = useState(0);
   const [slidePreviewNonce, setSlidePreviewNonce] = useState(0);
+  const [previewSlideNonce, setPreviewSlideNonce] = useState(0);
   const [dragSlideIdx, setDragSlideIdx] = useState<number | null>(null);
   const [layoutPickerMode, setLayoutPickerMode] = useState<'new' | 'replace' | null>(null);
   const [animPickerOpen, setAnimPickerOpen] = useState(false);
-  const [animPickerTab, setAnimPickerTab] = useState<'entrance' | 'transition'>('entrance');
+  const [animPickerTab, setAnimPickerTab] = useState<AnimationPickerTab>('entrance');
   const [customAiMode, setCustomAiMode] = useState<'create' | 'regenerate' | null>(null);
   const [elAiOpen, setElAiOpen] = useState(false);
   const [elAiPrompt, setElAiPrompt] = useState('');
@@ -984,13 +990,50 @@ export function EditorView({
   };
 
   // ---- Quick animation dock + shared animation library actions ----
-  const openAnimPicker = (tab: 'entrance' | 'transition') => {
+  const openAnimPicker = (tab: AnimationPickerTab) => {
     setAnimPickerTab(tab);
     setAnimPickerOpen(true);
   };
 
   const replaySelectedElement = () => setReplayNonce((n) => n + 1);
   const replaySlideTransition = () => setSlidePreviewNonce((n) => n + 1);
+  /** Replay every element's staggered entrance on the canvas ("Preview Slide"). */
+  const previewSlideSequence = () => {
+    setPreviewSlideNonce((n) => n + 1);
+    replaySlideTransition();
+  };
+
+  const quickSetEmphasis = (id: EmphasisType) => {
+    if (!selectedElId) return;
+    updateElement(selectedElId, { emphasis: id });
+    replaySelectedElement();
+  };
+
+  const quickSetExit = (id: ExitType) => {
+    if (!selectedElId) return;
+    updateElement(selectedElId, { exit: id });
+    onToast(`Đã gán hiệu ứng thoát “${exitOption(id).label.split(' — ')[0]}”.`, 'info');
+  };
+
+  /** Reveal Sequence: assign increasing entranceDelay in Left → Right / Top → Bottom / Hero first order. */
+  const applyStaggerSequence = (mode: StaggerMode) => {
+    const order = staggerOrder(slide.elements, mode);
+    const rank = new Map(order.map((id, i) => [id, i]));
+    updateSlide({
+      elements: slide.elements.map((el) => ({
+        ...el,
+        entranceDelay: (rank.get(el.id) ?? 0) * 90,
+      })),
+    });
+    previewSlideSequence();
+    onToast(`Đã xếp chuỗi xuất hiện: ${STAGGER_PRESETS.find((s) => s.id === mode)?.label}.`, 'info');
+  };
+
+  const applyEntranceDurationAll = (ms: number) => {
+    if (!selectedElId) return;
+    updateElement(selectedElId, { entranceDuration: ms });
+    replaySelectedElement();
+  };
 
   const gateTransition = (id: TransitionType): boolean => {
     if (transitionIsPro(id) && !settings.isPro) {
@@ -2534,6 +2577,19 @@ export function EditorView({
 
             <button
               type="button"
+              onClick={previewSlideSequence}
+              className={`inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-[11px] font-medium transition active:scale-95 ${
+                isLight
+                  ? 'text-[#5A574F] hover:bg-black/[0.06] hover:text-[#141413]'
+                  : 'text-[#C9C4BC] hover:bg-white/[0.08] hover:text-white'
+              }`}
+              title="Phát lại chuỗi xuất hiện của mọi phần tử trên slide này"
+            >
+              <Play className="h-3 w-3 fill-current" />
+              <span className="hidden md:inline">Preview Slide</span>
+            </button>
+            <button
+              type="button"
               onClick={selectedEl ? replaySelectedElement : replaySlideTransition}
               className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition active:scale-95 ${
                 isLight ? 'text-[#5A574F] hover:bg-black/[0.06] hover:text-[#141413]' : 'text-[#C9C4BC] hover:bg-white/[0.08] hover:text-white'
@@ -2643,11 +2699,20 @@ export function EditorView({
                   isSel && replayNonce > 0 && el.entrance && el.entrance !== 'none'
                     ? `el-enter-${el.entrance}`
                     : '';
+                const seqClass =
+                  previewSlideNonce > 0 && el.entrance && el.entrance !== 'none'
+                    ? `el-enter-${el.entrance}`
+                    : '';
+                const emphasisClass =
+                  el.emphasis && el.emphasis !== 'none' ? `el-emphasis-${el.emphasis}` : '';
                 return (
                   <div
-                    key={isSel && replayNonce > 0 ? `${el.id}-${replayNonce}` : el.id}
+                    key={
+                      (isSel && replayNonce > 0 ? `${el.id}-${replayNonce}` : el.id) +
+                      (previewSlideNonce > 0 ? `-seq${previewSlideNonce}` : '')
+                    }
                     data-ai-el-id={el.id}
-                    className={replayClass}
+                    className={`${replayClass || seqClass} ${emphasisClass}`.trim()}
                     onPointerDown={(e) => beginDrag(e, el, 'move')}
                     onDoubleClick={(e) => {
                       e.stopPropagation();
@@ -2666,6 +2731,10 @@ export function EditorView({
                       transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
                       cursor: isEdit ? (el.type === 'interactive-quiz' ? 'default' : 'text') : 'move',
                       zIndex: ghost ? 20 : undefined,
+                      animationDelay:
+                        seqClass && el.entranceDelay ? `${el.entranceDelay}ms` : undefined,
+                      animationDuration:
+                        seqClass && el.entranceDuration ? `${el.entranceDuration}ms` : undefined,
                     }}
                   >
                     <div
@@ -2953,18 +3022,27 @@ export function EditorView({
         }
         isPro={settings.isPro}
         currentEntrance={selectedEl?.entrance || 'none'}
+        currentEmphasis={selectedEl?.emphasis || 'none'}
+        currentExit={selectedEl?.exit || 'none'}
         currentTransition={slide.transition}
         currentDelay={selectedEl?.entranceDelay ?? 0}
         currentDuration={slide.transitionDuration ?? 680}
+        currentEntranceDuration={selectedEl?.entranceDuration ?? 550}
         onClose={() => setAnimPickerOpen(false)}
         onSelectEntrance={quickSetEntrance}
         onSelectEntranceAll={applyEntranceToAll}
+        onSelectEmphasis={quickSetEmphasis}
+        onSelectExit={quickSetExit}
         onSelectTransition={quickSetTransition}
         onSelectTransitionAll={applyTransitionToAll}
         onDelayChange={(ms) => {
           if (selectedElId) updateElement(selectedElId, { entranceDelay: ms });
         }}
         onDurationChange={(ms) => updateSlide({ transitionDuration: ms })}
+        onEntranceDurationChange={(ms) => {
+          if (selectedElId) applyEntranceDurationAll(ms);
+        }}
+        onApplyStagger={applyStaggerSequence}
         onReplay={replaySelectedElement}
         onPreviewSlide={() => {
           setAnimPickerOpen(false);

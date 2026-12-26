@@ -27,7 +27,30 @@ export type EntranceType =
   | 'tilt-in'
   | 'zoom-out'
   | 'drop-in'
-  | 'wipe-up';
+  | 'wipe-up'
+  | 'rise-blur'
+  | 'clip-reveal-left'
+  | 'clip-reveal-up'
+  | 'pop-soft'
+  | 'zoom-out-settle';
+
+/** Looping, non-blocking emphasis animations (transform / opacity / filter only). */
+export type EmphasisType =
+  | 'none'
+  | 'float-gentle'
+  | 'pulse-soft'
+  | 'glow-breathe'
+  | 'shake-soft'
+  | 'shimmer';
+
+/** One-shot exit animations played when the slide is left. */
+export type ExitType =
+  | 'none'
+  | 'fade-down-out'
+  | 'scale-out-soft'
+  | 'slide-right-out'
+  | 'blur-out'
+  | 'wipe-down-out';
 
 export type ElementType =
   | 'text'
@@ -140,6 +163,12 @@ export interface SlideElement {
   zIndex?: number;
   entrance?: EntranceType;
   entranceDelay?: number;
+  /** Optional entrance duration override in ms (Fast 300 / Normal 550 / Slow 850). */
+  entranceDuration?: number;
+  emphasis?: EmphasisType;
+  emphasisDelay?: number;
+  exit?: ExitType;
+  exitDelay?: number;
 
   // Text properties
   text?: string;

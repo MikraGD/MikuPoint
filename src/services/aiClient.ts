@@ -280,7 +280,7 @@ export function buildElementEditPrompt(
     `Ngữ cảnh slide: "${slideTitle}"`,
     `Nội dung hiện tại:\n"""\n${(element.text || '').trim()}\n"""`,
     `Yêu cầu chỉnh sửa: ${instruction}`,
-    `Quy tắc: Giữ nguyên tiếng Việt tự nhiên, rõ ràng. Chỉ trả về đúng văn bản mới sau khi sửa (không giải thích, không bọc dấu ngoặc kép hay markdown code fence).`,
+    `Quy tắc: Giữ nguyên id phần tử, vị trí và mọi nội dung không liên quan tới yêu cầu. Giữ tiếng Việt tự nhiên, rõ ràng, cùng độ dài tương đương để không phá bố cục. Chỉ trả về đúng văn bản mới sau khi sửa (không giải thích, không bọc dấu ngoặc kép hay markdown code fence).`,
   ].join('\n\n');
 }
 
@@ -329,6 +329,7 @@ export function buildSlideEditPrompt(
     `Danh sách phần tử văn bản (giữ đúng id):\n${JSON.stringify(editableElements, null, 2)}`,
     `Yêu cầu chỉnh sửa slide: ${instruction}`,
     `Chỉ trả về JSON đúng cấu trúc (các trường không cần sửa có thể bỏ qua):\n{\n  "title": "tiêu đề slide mới (tuỳ chọn)",\n  "background": "#hex màu nền mới (tuỳ chọn)",\n  "notes": "ghi chú diễn giả (tuỳ chọn)",\n  "elementUpdates": [{ "id": "id phần tử", "text": "văn bản mới", "color": "#hex (tuỳ chọn)" }]\n}`,
+    `Quy tắc: giữ nguyên id phần tử và không sửa nội dung không liên quan; văn bản mới không dài hơn nhiều so với bản cũ để không bị cắt khung; trả về JSON hợp lệ duy nhất, không giải thích ngoài JSON.`,
   ].join('\n\n');
 }
 
@@ -512,7 +513,14 @@ export function buildAskAiOpsPrompt(
       `- delete: targetId là id phần tử cần xóa; không xóa toàn bộ nội dung slide.\n` +
       `- Với yêu cầu "VI ↔ EN": nếu nội dung đang là tiếng Việt thì dịch sang tiếng Anh, nếu đang là tiếng Anh thì dịch sang tiếng Việt; giữ bố cục.\n` +
       `- Với "Fix layout": ưu tiên move / resize / restyle để căn chỉnh cân đối, tránh chồng lấn, giữ chữ dễ đọc.\n` +
-      `- Trả về ít nhất 1 thao tác hợp lệ và tối đa 10 thao tác. Không trả về toàn bộ slide, không giải thích, không bọc \`\`\`.`,
+      `- GIỮ NGUYÊN id phần tử hiện có; không đổi vị trí/kích thước/nội dung của phần tử không liên quan tới yêu cầu.\n` +
+      `- Nếu yêu cầu đổi hiệu ứng, restyle chỉ nhận entrance/entranceDelay/entranceDuration/emphasis/exit là ID hợp lệ đã có.\n` +
+      `- Trả về ít nhất 1 thao tác hợp lệ và tối đa 10 thao tác. Không trả về toàn bộ slide, không giải thích, không bọc \`\`\`.\n\n` +
+      `TỰ KIỂM TRA NGẮN TRƯỚC KHI TRẢ LỜI:\n` +
+      `1. Đầu ra là một mảng JSON hợp lệ, mọi thao tác đúng 6 op đã cho, đúng targetId có thật.\n` +
+      `2. Văn bản mới không bị cắt khung khi đặt vào w×h hiện tại (ước lượng 1 dòng 28–32px ≈ 45–55 ký tự).\n` +
+      `3. Không dùng ID animation lạ, không chứa URL ngoài (http/https) hay CSS không an toàn.\n` +
+      `4. Không sửa các phần tử ngoài phạm vi yêu cầu.`,
   ].join('\n\n');
 }
 
@@ -841,11 +849,13 @@ export function buildInteractiveBlockPrompt(
       `--accent-text: ${theme.accentText};\n` +
       `--border: ${theme.border};`,
     `Yêu cầu kỹ thuật BẮT BUỘC:\n` +
-      `- KHÔNG dùng thư viện ngoài, KHÔNG link CDN, KHÔNG gọi mạng/fetch.\n` +
-      `- Chỉ dùng HTML + CSS + vanilla JS gọn nhẹ, đặt trọn trong 1 đoạn snippet (<style>...</style> + HTML + <script>...</script>).\n` +
-      `- Giao diện co giãn vừa khít khung 100% × 100% (box-sizing: border-box; height: 100%; overflow: auto/hidden hợp lý), không tràn viền.\n` +
-      `- Toàn bộ chữ hiển thị bằng tiếng Việt, bám sát nội dung slide ở trên.\n` +
-      `- Chỉ trả về mã HTML/CSS/JS thuần, KHÔNG giải thích ngoài lề.`,
+      `- Chỉ trả về đúng MỘT đoạn mã tự chứa: <style>...</style> + HTML + <script>...</script>. KHÔNG giải thích, không bọc chữ nào ngoài snippet.\n` +
+      `- TUYỆT ĐỐI không dùng thư viện ngoài, không CDN, không font từ mạng, không fetch/XHR/WebSocket/import. Hình ảnh/icon chỉ dùng SVG inline hoặc emoji.\n` +
+      `- Khung hiển thị: html, body { margin:0; padding:0; } mọi phần tử dùng box-sizing: border-box; khung gốc width:100%; height:100%; overflow:hidden (hoặc overflow:auto nếu bảng dài) — không tràn viền, không tạo thanh cuộn ngang.\n` +
+      `- Chữ tối thiểu 16px, tương phản cao (>= 4.5:1) trên nền; mọi màu lấy từ biến theme var(--...) ở trên (kể cả các trạng thái hover/active/đúng/sai).\n` +
+      `- Không dùng position:fixed, không dùng alert()/prompt(), không tự mở link ra ngoài.\n` +
+      `- Toàn bộ chữ hiển thị bằng tiếng Việt có dấu, bám sát nội dung slide ở trên.` + `\n` +
+      `- Tự kiểm tra trước khi trả lời: (1) không có URL http(s) nào trong code, (2) mọi nút đều có phản hồi khi bấm, (3) nội dung vừa khung 100% mà không bị cắt.`,
   ].join('\n\n');
 }
 

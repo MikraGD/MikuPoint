@@ -551,6 +551,9 @@ function renderElementContent(el: SlideElement, theme: ThemePalette, morphSlide:
 function renderElementToHtml(el: SlideElement, theme: ThemePalette, morphSlide: boolean): string {
   const hasEntrance = Boolean(el.entrance && el.entrance !== 'none');
   const entranceClass = hasEntrance && !morphSlide ? `el-enter-${el.entrance}` : '';
+  const emphasisClass =
+    el.emphasis && el.emphasis !== 'none' ? `el-emphasis-${el.emphasis}` : '';
+  const exitClass = el.exit && el.exit !== 'none' ? `el-exit-${el.exit}` : '';
   const delay = hasEntrance ? el.entranceDelay ?? 0 : 0;
   const imgClass = el.type === 'image' && el.src ? 'el-img' : '';
 
@@ -563,12 +566,19 @@ function renderElementToHtml(el: SlideElement, theme: ThemePalette, morphSlide: 
     `opacity:${el.opacity ?? 1}`,
     el.rotation ? `transform:rotate(${el.rotation}deg)` : '',
     delay > 0 ? `animation-delay:${delay}ms` : '',
+    hasEntrance && !morphSlide && el.entranceDuration
+      ? `animation-duration:${el.entranceDuration}ms`
+      : '',
+    el.emphasisDelay && el.emphasisDelay > 0 ? `--emphasis-delay:${el.emphasisDelay}ms` : '',
+    el.exitDelay && el.exitDelay > 0 ? `--exit-delay:${el.exitDelay}ms` : '',
     'box-sizing:border-box',
   ]
     .filter(Boolean)
     .join(';');
 
-  return `<div class="el ${imgClass} ${entranceClass}" data-enter="${hasEntrance ? el.entrance : ''}" style="${wrapperStyle}">${renderElementContent(
+  return `<div class="el ${imgClass} ${entranceClass} ${emphasisClass} ${exitClass}" data-enter="${
+    hasEntrance ? el.entrance : ''
+  }" data-exit="${el.exit && el.exit !== 'none' ? el.exit : ''}" style="${wrapperStyle}">${renderElementContent(
     el,
     theme,
     morphSlide
@@ -629,6 +639,37 @@ const EXPORT_PLAYER_CSS = `
   .el-enter-zoom-out { animation: elZoomOut 820ms var(--ease-apple) both; }
   .el-enter-drop-in { animation: elDropIn 720ms var(--ease-spring) both; }
   .el-enter-wipe-up { animation: elWipeUp 720ms var(--ease-apple) both; }
+  @keyframes elRiseBlur { from { opacity: 0; transform: translate3d(0, 28px, 0) scale(0.985); filter: blur(10px); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0px); } }
+  @keyframes elClipRevealLeft { from { opacity: 0.4; clip-path: inset(0% 100% 0% 0%); transform: translate3d(-14px, 0, 0); } to { opacity: 1; clip-path: inset(0% 0% 0% 0%); transform: translate3d(0, 0, 0); } }
+  @keyframes elClipRevealUp { from { opacity: 0.4; clip-path: inset(100% 0% 0% 0%); transform: translate3d(0, 14px, 0); } to { opacity: 1; clip-path: inset(0% 0% 0% 0%); transform: translate3d(0, 0, 0); } }
+  @keyframes elPopSoft { 0% { opacity: 0; transform: scale(0.94); } 70% { opacity: 1; transform: scale(1.012); } 100% { opacity: 1; transform: scale(1); } }
+  @keyframes elZoomOutSettle { from { opacity: 0; transform: scale(1.1); } to { opacity: 1; transform: scale(1); } }
+  .el-enter-rise-blur { animation: elRiseBlur 760ms var(--ease-apple) both; }
+  .el-enter-clip-reveal-left { animation: elClipRevealLeft 720ms var(--ease-apple) both; }
+  .el-enter-clip-reveal-up { animation: elClipRevealUp 720ms var(--ease-apple) both; }
+  .el-enter-pop-soft { animation: elPopSoft 620ms var(--ease-spring) both; }
+  .el-enter-zoom-out-settle { animation: elZoomOutSettle 780ms var(--ease-apple) both; }
+  @keyframes elFloatGentle { 0%,100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(0,-7px,0); } }
+  @keyframes elPulseSoft { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.025); opacity: 0.94; } }
+  @keyframes elGlowBreathe { 0%,100% { filter: brightness(1); opacity: 1; } 50% { filter: brightness(1.14); opacity: 0.92; } }
+  @keyframes elShakeSoft { 0%,100% { transform: translate3d(0,0,0); } 25% { transform: translate3d(-2px,0,0); } 75% { transform: translate3d(2px,0,0); } }
+  @keyframes elShimmer { 0% { opacity: 0.82; } 50% { opacity: 1; } 100% { opacity: 0.82; } }
+  .el-emphasis-float-gentle { animation: elFloatGentle 4.2s ease-in-out infinite; }
+  .el-emphasis-pulse-soft { animation: elPulseSoft 2.8s ease-in-out infinite; }
+  .el-emphasis-glow-breathe { animation: elGlowBreathe 3.4s ease-in-out infinite; }
+  .el-emphasis-shake-soft { animation: elShakeSoft 2.4s ease-in-out infinite; }
+  .el-emphasis-shimmer { animation: elShimmer 2.6s ease-in-out infinite; }
+  @keyframes elFadeDownOut { from { opacity: 1; transform: translate3d(0,0,0); } to { opacity: 0; transform: translate3d(0,24px,0); } }
+  @keyframes elScaleOutSoft { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.94); } }
+  @keyframes elSlideRightOut { from { opacity: 1; transform: translate3d(0,0,0); } to { opacity: 0; transform: translate3d(48px,0,0); } }
+  @keyframes elBlurOut { from { opacity: 1; filter: blur(0px); } to { opacity: 0; filter: blur(12px); } }
+  @keyframes elWipeDownOut { from { opacity: 1; clip-path: inset(0% 0% 0% 0%); } to { opacity: 0.4; clip-path: inset(0% 0% 100% 0%); } }
+  .el-exit-fade-down-out { animation: elFadeDownOut 320ms var(--ease-apple) both; }
+  .el-exit-scale-out-soft { animation: elScaleOutSoft 320ms var(--ease-apple) both; }
+  .el-exit-slide-right-out { animation: elSlideRightOut 320ms var(--ease-apple) both; }
+  .el-exit-blur-out { animation: elBlurOut 340ms var(--ease-apple) both; }
+  .el-exit-wipe-down-out { animation: elWipeDownOut 340ms var(--ease-apple) both; }
+  .el-stagger { animation-delay: calc(var(--i, 0) * 90ms + var(--stagger-base, 0ms)); }
   @keyframes elWordRoll { from { transform: translateY(118%); } to { transform: translateY(0); } }
   .mp-word { display: inline-block; overflow: hidden; vertical-align: top; padding: 0.16em 0.04em; margin: -0.16em -0.04em; }
   .mp-word > span { display: inline-block; }
@@ -849,10 +890,50 @@ export function buildStandaloneHtml(deck: Deck, showWatermark: boolean, printMod
       if (enter === 'count-up') runCount(el);
     });
   }
+  /* Exit choreography: play mapped exit animations on the outgoing slide, then
+     switch. A pending timer is cancelled when the user navigates again so rapid
+     Next/Prev presses never feel laggy. */
+  var exitTimer = null;
+  function cancelExit() {
+    if (exitTimer) { clearTimeout(exitTimer); exitTimer = null; }
+    Array.prototype.forEach.call(document.querySelectorAll('.el.el-exiting'), function (el) {
+      el.classList.remove('el-exiting');
+      var exitName = el.dataset.exit;
+      if (exitName) el.classList.remove('el-exit-' + exitName);
+    });
+  }
+  function runExit(slide, done) {
+    var els = slide ? slide.querySelectorAll('.el[data-exit]') : [];
+    var any = false;
+    var longest = 0;
+    Array.prototype.forEach.call(els, function (el) {
+      var exitName = el.dataset.exit;
+      if (!exitName || exitName === 'none') return;
+      any = true;
+      el.classList.add('el-exiting');
+      var cls = 'el-exit-' + exitName;
+      el.classList.remove(cls);
+      void el.offsetWidth;
+      el.classList.add(cls);
+      var delay = Number(el.style.getPropertyValue('--exit-delay').replace('ms', '')) || 0;
+      longest = Math.max(longest, delay + 340);
+    });
+    if (!any || reducedMotion) { done(); return; }
+    exitTimer = setTimeout(function () { exitTimer = null; done(); }, Math.min(380, longest));
+  }
   function show(n, immediate) {
     var next = Math.max(0, Math.min(slides.length - 1, n));
     var dir = next < idx ? 'prev' : 'next';
     var changed = next !== idx || immediate;
+    if (!changed || immediate || reducedMotion) { cancelExit(); commitShow(next, dir, changed, immediate); return; }
+    var from = slides[idx];
+    var hasExit = from && from.querySelector('.el[data-exit]:not([data-exit="none"])');
+    if (!hasExit) { cancelExit(); commitShow(next, dir, changed, immediate); return; }
+    /* Rapid navigation: an exit is still pending → skip it and switch at once. */
+    if (exitTimer) { cancelExit(); commitShow(next, dir, changed, immediate); return; }
+    runExit(from, function () { commitShow(next, dir, changed, immediate); });
+  }
+  function commitShow(next, dir, changed, immediate) {
     idx = next;
     slides.forEach(function (s, i) {
       if (i !== idx) {

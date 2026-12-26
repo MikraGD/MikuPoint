@@ -27,6 +27,8 @@ import {
   CompareSlideData,
   Deck,
   EntranceType,
+  EmphasisType,
+  ExitType,
   FontFamilyKey,
   MapRegionData,
   QuizBlockData,
@@ -38,6 +40,13 @@ import {
   TimelineItem,
 } from '../types/deck';
 import { FONT_OPTIONS, FREE_THEMES, QUINT_THEMES, getFontStack, getTheme } from '../data/themes';
+import {
+  EMPHASES,
+  ENTRANCE_DURATION_PRESETS,
+  ENTRANCES,
+  EXITS,
+  TRANSITIONS,
+} from '../data/animations';
 import {
   QUIZ_MAX_OPTIONS,
   QUIZ_MIN_OPTIONS,
@@ -76,8 +85,6 @@ interface InspectorSidebarProps {
   slideAiBusy?: boolean;
   hasDirectAI?: boolean;
 }
-
-import { ENTRANCES, TRANSITIONS } from '../data/animations';
 
 export function InspectorSidebar({
   deck,
@@ -1161,6 +1168,67 @@ export function InspectorSidebar({
                 {ENTRANCES.map((en) => (
                   <option key={en.id} value={en.id}>
                     {en.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className={`mb-1 block text-[11.5px] ${mutedCls}`}>
+                Thời lượng xuất hiện
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {ENTRANCE_DURATION_PRESETS.map((p) => {
+                  const active = (element.entranceDuration ?? 550) === p.ms;
+                  return (
+                    <button
+                      key={p.ms}
+                      type="button"
+                      onClick={() => onUpdateElement({ entranceDuration: p.ms })}
+                      className={`rounded-md border px-2 py-1 text-[11px] font-medium transition ${
+                        active
+                          ? 'border-[#d97757] bg-[#d97757]/15 text-[#b4532a]'
+                          : isLight
+                          ? 'border-[#E5E2D9] bg-white text-[#5A574F] hover:border-[#D5D0C4]'
+                          : 'border-white/10 bg-white/[0.04] text-[#c9c4bc] hover:border-white/25'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <label className={`mb-1 block text-[11.5px] ${mutedCls}`}>
+                Hiệu ứng nhấn nhá (lặp lại)
+              </label>
+              <select
+                value={element.emphasis || 'none'}
+                onChange={(e) => onUpdateElement({ emphasis: e.target.value as EmphasisType })}
+                className={`w-full rounded-lg border px-2.5 py-1.5 text-[12px] focus:outline-none ${cardCls}`}
+              >
+                {EMPHASES.map((em) => (
+                  <option key={em.id} value={em.id}>
+                    {em.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className={`mb-1 block text-[11.5px] ${mutedCls}`}>
+                Hiệu ứng thoát (khi rời slide)
+              </label>
+              <select
+                value={element.exit || 'none'}
+                onChange={(e) => onUpdateElement({ exit: e.target.value as ExitType })}
+                className={`w-full rounded-lg border px-2.5 py-1.5 text-[12px] focus:outline-none ${cardCls}`}
+              >
+                {EXITS.map((ex) => (
+                  <option key={ex.id} value={ex.id}>
+                    {ex.label}
                   </option>
                 ))}
               </select>

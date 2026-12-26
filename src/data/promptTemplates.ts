@@ -1,4 +1,5 @@
 import { PromptRequest } from '../types/deck';
+import { EMPHASES, ENTRANCES, EXITS } from './animations';
 import { getTheme } from './themes';
 
 export interface StarterChip {
@@ -175,12 +176,18 @@ export function buildJsonSchemaSnippet(themeId: PromptRequest['themeId']): strin
 
 export function buildHighCraftPrompt(req: PromptRequest): string {
   const theme = getTheme(req.themeId);
+  const entranceIds = ENTRANCES.filter((e) => e.id !== 'none')
+    .map((e) => `"${e.id}"`)
+    .join(' | ');
+  const isVietnamese = /[ăâđêôơưàảãáạằẳẵắặầẩẫấậèẻẽéẹềểễếệìỉĩíịòỏõóọồổỗốộờởỡớợùủũúụừửữứựỳỷỹýỵ]/i.test(
+    `${req.topic} ${req.audience}`
+  );
   const interactiveClause = req.includeInteractive
     ? `\n- Include at least 1 interactive block slide (element type "interactive-quiz" with quizData: { badge, question, options:[{id,label,text}], correctId, explanation, questions?: [{ question, options:[{id,label,text}], correctId, explanation }] } — use "questions" for a multi-question round with live score). Optionally use "interactive-compare" (compareData: { title, beforeLabel, afterLabel, beforeCaption, afterCaption, beforeYear, afterYear, theme: "forest" }) or "interactive-map" (mapData: { title, subtitle, regions:[{id:"vn", name, capital, area, population, highlight}] }) when geographically relevant (supported region ids: th, vn, ph, sg, id).`
     : '';
 
-  return `Bạn là một giám đốc nghệ thuật & thiết kế slide theo phong cách tạp chí biên tập (editorial).
-Hãy tạo một bộ slide thuyết trình **${req.slideCount} trang** trên khung 16:9 ảo **1280 × 720px**, trả về **DUY NHẤT một khối JSON hợp lệ** (không kèm giải thích ngoài JSON).
+  return `Bạn là một giám đốc nghệ thuật & thiết kế slide theo phong cách tạp chí biên tập (editorial), chuyên làm slide cho lớp học chiếu máy chiếu.
+Hãy tạo một bộ slide thuyết trình **${req.slideCount} trang** trên khung 16:9 ảo **1280 × 720px**, trả về **DUY NHẤT một khối JSON hợp lệ** (không kèm giải thích, nhận xét hay chữ nào ngoài khối JSON).
 
 CHỦ ĐỀ: ${req.topic}
 ĐỐI TƯỢNG: ${req.audience}
@@ -212,14 +219,26 @@ CÔNG THỨC BỐ CỤC (mỗi slide chọn một công thức khác nhau, TUY�
 7. Bộ ba ảnh: 3 ảnh 368×310 bo góc 22 (x=72, 456, 840; y=254) + chú thích 18px bên dưới + tiêu đề + đoạn dẫn.
 8. Slide dữ liệu / tương tác: dùng element type "chart" (chartData: { badge, title, subtitle, unit, items:[{id,label,value}] }) hoặc "timeline" (timelineData: { badge, title, items:[{id,time,title,description}] }) khi cần biểu đồ hoặc cột mốc.
 
-QUY TẮC NỘI DUNG:
-1. Viết tiếng Việt **chuẩn xác, đầy đủ dấu thanh** (dấu hỏi, ngã, nặng, sắc, huyền), ngắn gọn, giàu sức gợi — tối đa 35–45 từ mỗi slide (chưa tính gạch đầu dòng).
-2. Chừa lề an toàn 64–72px; các khung chữ (x, y, w, h) không chồng đè nhau; mỗi mục gạch đầu dòng dài 1–2 dòng (khoảng 60–110 ký tự).
-3. Giữ lại cùng giá trị \`id\` / \`morphId\` cho 2–3 phần tử giữa hai slide liền kề để kích hoạt hiệu ứng **Morph / Magic Move**.
-4. Dùng \`transition\` đa dạng kiểu Apple Keynote: "fade", "blur", "push3d", "curtain", "parallax", "zoom", "slide", "morph".
-5. Mỗi slide đều có \`notes\` (lời dẫn thuyết trình 2–4 câu tự nhiên cho giáo viên/diễn giả, như phần <aside> trong bài mẫu).
-6. Element \`entrance\`: chọn trong "none" | "fade-in" | "fade-up" | "blur-up" | "blur-scale" | "float-in" | "mask-reveal" | "slide-left" | "slide-right" | "scale-in" | "pop" | "word-roll" | "count-up" | "flip-in" | "tilt-in" | "zoom-out" | "drop-in" | "wipe-up".${interactiveClause}
-7. Với chữ tối trên nền ảnh, luôn thêm lớp shape gradient tối phía sau để bảo đảm độ tương phản.
+QUY TẮC NỘI DUNG (máy chiếu lớp học):
+1. Viết bằng **${isVietnamese ? 'tiếng Việt' : 'ngôn ngữ mà người dùng đã dùng để mô tả chủ đề'} chuẩn xác, đầy đủ dấu thanh** (nếu là tiếng Việt). Câu ngắn, từ ngữ đời thường, học sinh đọc được từ cuối lớp.
+2. Tiêu đề slide ngắn (≤ 8 từ). Mỗi slide chỉ 3–4 gạch đầu dòng, mỗi dòng 1 câu ngắn ≤ 90 ký tự, không nhồi đoạn văn.
+3. Cỡ chữ theo bậc rõ ràng: tiêu đề 36–48px, thân bài 28–32px, chú thích 18–20px; không dùng chữ dưới 16px cho nội dung chính.
+4. TUYỆT ĐỐI không bịa số liệu, ngày tháng, trích dẫn hay nguồn không có trong chủ đề. Khi cần con số minh hoạ, ghi rõ đó là ví dụ hoặc dùng từ định tính.
+5. Chừa lề an toàn 64–72px; các khung chữ (x, y, w, h) không chồng đè nhau; ước lượng mỗi dòng 28–32px chứa khoảng 45–55 ký tự để không bị cắt chữ.
+6. Không lặp cùng một công thức bố cục cho 2 slide liền kề — xoay vòng các công thức ở trên.
+7. Giữ lại cùng giá trị \`id\` / \`morphId\` cho 2–3 phần tử giữa hai slide liền kề để kích hoạt hiệu ứng **Morph / Magic Move**.
+8. Dùng \`transition\` đa dạng kiểu Apple Keynote: "fade", "blur", "push3d", "curtain", "parallax", "zoom", "slide", "morph".
+9. Mỗi slide đều có \`notes\` (lời dẫn thuyết trình 2–4 câu tự nhiên cho giáo viên/diễn giả, như phần <aside> trong bài mẫu).
+10. Element \`entrance\`: CHỈ chọn trong danh sách ID hợp lệ sau: ${entranceIds}. Không tự bịa ID mới. \`emphasis\`: "none" | "float-gentle" | "pulse-soft" | "glow-breathe" | "shake-soft" | "shimmer" (tuỳ chọn). \`exit\`: "none" | "fade-down-out" | "scale-out-soft" | "slide-right-out" | "blur-out" | "wipe-down-out" (tuỳ chọn).${interactiveClause}
+11. Với chữ tối trên nền ảnh, luôn thêm lớp shape gradient tối phía sau để bảo đảm độ tương phản.
+12. Chuỗi xuất hiện: dùng \`entranceDelay\` tăng dần 80–120ms giữa các gạch đầu dòng để tạo nhịp kể chuyện.
+
+TỰ KIỂM TRA TRƯỚC KHI TRẢ LỜI (bắt buộc):
+- [ ] JSON hợp lệ, không có dấu phẩy thừa, không có chú thích ngoài \`\`\`json ... \`\`\`.
+- [ ] Đúng các trường trong schema (title, subtitle, themeId, slides[].elements[]).
+- [ ] Mọi \`entrance\` / \`emphasis\` / \`exit\` đều nằm trong danh sách ID hợp lệ ở trên.
+- [ ] Không có chữ nào bị cắt hoặc tràn khung; cỡ chữ thân bài 28–32px.
+- [ ] Không có số liệu/nguồn bịa đặt.
 
 CẤU TRÚC JSON MẪU:
 ${buildJsonSchemaSnippet(req.themeId)}
