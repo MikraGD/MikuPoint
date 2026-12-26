@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AIProvider, AppSettings, CursorMode, Deck, PromptRequest, QuintId } from './types/deck';
 import { storage } from './services/storage';
 import { generateDeckWithBYOK, uid } from './services/aiClient';
+import { resolveDeckImages } from './services/stockImages';
 import { buildHighCraftPrompt } from './data/promptTemplates';
 import { getTheme } from './data/themes';
 import { ProFeature, canCreateNewDeck } from './services/entitlements';
@@ -201,7 +202,11 @@ export default function App() {
     setIsGenerating(true);
     try {
       const deck = await generateDeckWithBYOK(provider, settings, req);
+      // Swap placeholder picsum URLs for photos matched to each slide's topic.
       addDeckAndOpen(deck);
+      void resolveDeckImages(deck).then((resolved) => {
+        if (resolved !== deck) handleUpdateDeck(resolved);
+      });
     } catch (err) {
       toast((err as Error).message, 'error');
       // Friendly fallback: also prepare Prompt-Only so user isn't blocked

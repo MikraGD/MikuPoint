@@ -101,6 +101,7 @@ export function extractDeckFromRawText(raw: string, fallbackThemeId: Deck['theme
           shapeKind: el.shapeKind || 'rect',
           padding: typeof el.padding === 'number' ? el.padding : undefined,
           src: el.src,
+          imageQuery: typeof el.imageQuery === 'string' ? el.imageQuery : undefined,
           alt: el.alt,
           objectFit: el.objectFit || 'cover',
           mapData: el.mapData,
@@ -700,6 +701,7 @@ function sanitizeInsertElement(raw: unknown): Partial<SlideElement> {
     out.shapeKind = src.shapeKind;
   }
   if (typeof src.src === 'string' && src.src.length <= 200000) out.src = src.src;
+  if (typeof src.imageQuery === 'string') out.imageQuery = src.imageQuery.trim().slice(0, 120) || undefined;
   if (typeof src.alt === 'string') out.alt = src.alt.slice(0, 300);
   if (src.objectFit === 'cover' || src.objectFit === 'contain') out.objectFit = src.objectFit;
 

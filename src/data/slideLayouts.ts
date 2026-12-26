@@ -1,4 +1,5 @@
 import { Slide, SlideElement, ThemePalette } from '../types/deck';
+import { normalizeImageQuery } from '../services/stockImages';
 
 export type SlideLayoutId =
   | 'blank'
@@ -124,7 +125,9 @@ function shapeEl(partial: Partial<SlideElement> & { x: number; y: number; w: num
   };
 }
 
-function imageEl(partial: Partial<SlideElement> & { x: number; y: number; w: number; h: number; src: string }): SlideElement {
+function imageEl(
+  partial: Partial<SlideElement> & { x: number; y: number; w: number; h: number; src: string }
+): SlideElement {
   return {
     id: lid('img'),
     type: 'image',
@@ -1210,14 +1213,20 @@ export function buildSlideFromLayout(
   titleOverride?: string
 ): Slide {
   const layout = getSlideLayout(layoutId);
+  const title = titleOverride || layout.defaultTitle;
+  const elements = buildLayoutElements(layoutId, { t: theme, index: slideIndex }).map((el) =>
+    el.type === 'image'
+      ? { ...el, imageQuery: el.imageQuery || normalizeImageQuery(title) || undefined }
+      : el
+  );
   return {
     id: lid('slide'),
-    title: titleOverride || layout.defaultTitle,
+    title,
     background: theme.bg,
     transition: 'fade',
     transitionDuration: 680,
     notes: '',
-    elements: buildLayoutElements(layoutId, { t: theme, index: slideIndex }),
+    elements,
   };
 }
 

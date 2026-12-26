@@ -43,6 +43,10 @@ export function SlideElementView({
   className = '',
   style,
 }: SlideElementViewProps) {
+  const [imageFailed, setImageFailed] = useState(false);
+  useEffect(() => {
+    setImageFailed(false);
+  }, [el.src]);
   const borderRadius =
     el.shapeKind === 'circle' || el.shapeKind === 'pill' ? 9999 : el.borderRadius ?? 0;
 
@@ -71,17 +75,24 @@ export function SlideElementView({
         className={`h-full w-full overflow-hidden ${className}`}
         style={{ borderRadius, backgroundColor: el.background ?? theme.surfaceAlt, ...style }}
       >
-        {el.src ? (
+        {el.src && !imageFailed ? (
           <img
             src={el.src}
             alt={el.alt || 'Slide image'}
             draggable={false}
+            onError={() => setImageFailed(true)}
             className="h-full w-full select-none"
             style={{ objectFit: el.objectFit || 'cover' }}
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-[16px]" style={{ color: theme.textMuted }}>
-            Chưa có ảnh
+          <div
+            className="flex h-full w-full flex-col items-center justify-center gap-1 px-3 text-center text-[15px]"
+            style={{ color: theme.textMuted }}
+          >
+            <span>{el.src && imageFailed ? 'Ảnh không tải được' : 'Chưa có ảnh'}</span>
+            {el.imageQuery && (
+              <span className="text-[11px] opacity-70">Từ khoá: {el.imageQuery}</span>
+            )}
           </div>
         )}
       </div>

@@ -51,6 +51,7 @@ import {
 import { applyThemeToDeck } from '../data/demoDecks';
 import { SlideLayoutId, buildSlideFromLayout } from '../data/slideLayouts';
 import { QuizInlineEditField } from '../data/quizUtils';
+import { isUnrelatedStockUrl, normalizeImageQuery, resolveSlideImages, searchRelevantImage } from '../services/stockImages';
 import {
   buildAskAiOpsPrompt,
   buildElementEditPrompt,
@@ -1035,6 +1036,32 @@ export function EditorView({
     replaySelectedElement();
   };
 
+  const [refetchImagesBusy, setRefetchImagesBusy] = useState(false);
+
+  /** Re-resolve every image on the current slide (placeholders, broken links, keyword-only). */
+  const refetchSlideImages = async () => {
+    if (refetchImagesBusy) return;
+    const hasImages = slide.elements.some((el) => el.type === 'image');
+    if (!hasImages) {
+      onToast('Slide này chưa có ảnh nào để tìm lại.', 'info');
+      return;
+    }
+    setRefetchImagesBusy(true);
+    try {
+      const resolved = await resolveSlideImages(slide, slide.title || deck.title);
+      if (resolved === slide) {
+        onToast('Không tìm thấy ảnh phù hợp hơn cho slide này.', 'info');
+        return;
+      }
+      updateSlide({ elements: resolved.elements });
+      onToast('Đã cập nhật ảnh khớp chủ đề cho slide này.', 'info');
+    } catch {
+      onToast('Không tra được ảnh (mạng bị chặn?). Thử lại sau.', 'error');
+    } finally {
+      setRefetchImagesBusy(false);
+    }
+  };
+
   const gateTransition = (id: TransitionType): boolean => {
     if (transitionIsPro(id) && !settings.isPro) {
       onRequirePro(id === 'morph' ? 'morph-transitions' : 'zoom-transitions');
@@ -1426,6 +1453,18 @@ export function EditorView({
 
     if (op.op === 'insert') {
       const newEl = buildInsertedElement(op.payload.element);
+      // AI never supplies real photo URLs; resolve a topic-matched stock photo
+      // before the element is committed so an unrelated placeholder never shows.
+      if (newEl.type === 'image' && (!newEl.src || isUnrelatedStockUrl(newEl.src))) {
+        const query = newEl.imageQuery || newEl.alt || slide.title;
+        const photo = await searchRelevantImage(query);
+        if (photo) {
+          newEl.src = photo.url;
+          if (!newEl.alt || newEl.alt === 'Ảnh minh họa') newEl.alt = photo.title;
+        } else if (!newEl.imageQuery) {
+          newEl.imageQuery = normalizeImageQuery(query) || undefined;
+        }
+      }
       const targetRect = logicalToClientRect(newEl.x, newEl.y, newEl.w, newEl.h);
       await glideAiCursorTo(run, targetRect, label);
       if (!aiAliveRef.current) return { deck: baseDeck, applied: false };
@@ -2587,6 +2626,24 @@ export function EditorView({
             >
               <Play className="h-3 w-3 fill-current" />
               <span className="hidden md:inline">Preview Slide</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void refetchSlideImages()}
+              disabled={refetchImagesBusy}
+              className={`inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-[11px] font-medium transition active:scale-95 disabled:opacity-50 ${
+                isLight
+                  ? 'text-[#5A574F] hover:bg-black/[0.06] hover:text-[#141413]'
+                  : 'text-[#C9C4BC] hover:bg-white/[0.08] hover:text-white'
+              }`}
+              title="Tìm lại ảnh khớp chủ đề cho mọi ảnh trong slide này"
+            >
+              {refetchImagesBusy ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <ImageIcon className="h-3 w-3" />
+              )}
+              <span className="hidden md:inline">Tìm lại ảnh</span>
             </button>
             <button
               type="button"

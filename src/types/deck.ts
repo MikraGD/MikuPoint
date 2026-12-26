@@ -191,6 +191,8 @@ export interface SlideElement {
 
   // Image properties
   src?: string;
+  /** Semantic photo description used to look up a topic-relevant stock image. */
+  imageQuery?: string;
   alt?: string;
   objectFit?: 'cover' | 'contain';
 

@@ -69,7 +69,8 @@ export function buildJsonSchemaSnippet(themeId: PromptRequest['themeId']): strin
           "id": "cover-photo",
           "type": "image",
           "x": 0, "y": 0, "w": 1280, "h": 720,
-          "src": "https://picsum.photos/seed/tu-khoa-khong-dau/1600/900",
+          "imageQuery": "mô tả ngắn bằng tiếng Anh về ảnh cần tìm, ví dụ: african savanna landscape",
+          "src": "",
           "alt": "Mô tả ảnh bằng tiếng Việt",
           "objectFit": "cover",
           "borderRadius": 0
@@ -126,7 +127,8 @@ export function buildJsonSchemaSnippet(themeId: PromptRequest['themeId']): strin
           "id": "split-photo",
           "type": "image",
           "x": 756, "y": 24, "w": 500, "h": 640,
-          "src": "https://picsum.photos/seed/tu-khoa-khac/900/1200",
+          "imageQuery": "mô tả ngắn bằng tiếng Anh về ảnh cần tìm",
+          "src": "",
           "alt": "Mô tả ảnh",
           "borderRadius": 28, "objectFit": "cover",
           "entrance": "blur-scale"
@@ -205,7 +207,7 @@ THEME & BẢNG MÀU BẮT BUỘC (${theme.name}):
 
 PHONG CÁCH BẮT BUỘC — "EDITORIAL PHOTO-SPLIT" (giống bài mẫu Lớp 7/3):
 - Mỗi slide nội dung là một trang tạp chí: ảnh lớn bo góc (borderRadius 22–28) + tiêu đề serif lớn + danh sách gạch đầu dòng ngăn bằng đường kẻ mảnh 1px màu ${theme.border}.
-- Ảnh dùng element type "image" (objectFit "cover"), src là URL ảnh thật luôn tải được — ưu tiên "https://picsum.photos/seed/<tu-khoa-khong-dau>/1600/900" (ảnh ngang) hoặc /900/1200 (ảnh dọc). Không bịa URL ảnh.
+- Ảnh dùng element type "image" (objectFit "cover"). ĐIỀN \`imageQuery\` = cụm từ khoá **tiếng Anh, 2–5 từ, cụ thể và đúng chủ đề** (ví dụ: "african savanna acacia", "rice terrace vietnam", "ha long bay"). Để \`src\` là chuỗi rỗng "" — hệ thống sẽ tự tìm ảnh thật khớp với \`imageQuery\`. TUYỆT ĐỐI không dùng picsum.photos, source.unsplash.com, loremflickr hay URL ảnh tự bịa.
 - Bìa & trang kết: ảnh tràn viền 0,0,1280,720 + shape lớp phủ tối "linear-gradient(90deg, rgba(12,18,14,0.96) 0%, rgba(12,18,14,0.84) 44%, rgba(12,18,14,0.2) 100%)" + tiêu đề chữ trắng, kicker màu accent.
 - Tiêu đề lớn (h1/h2) dùng entrance "word-roll" (hiện từng từ); con số nhấn dùng "count-up"; ảnh dùng "blur-scale" hoặc "blur-up"; gạch đầu dòng dùng "fade-up" với entranceDelay tăng dần 80–120ms.
 

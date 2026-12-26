@@ -19,6 +19,8 @@ import {
   ArrowLeftRight,
   MapPin,
   Clock,
+  Image as ImageIcon,
+  Search,
 } from 'lucide-react';
 import {
   AppSettings,
@@ -56,6 +58,11 @@ import {
   removeQuizOptionFromQuestion,
   updateQuizQuestionAt,
 } from '../data/quizUtils';
+import {
+  StockImageResult,
+  normalizeImageQuery,
+  searchRelevantImages,
+} from '../services/stockImages';
 import { QuintMotif } from './ui/QuintMotif';
 import { LockBadge } from './ui/LockBadge';
 import { ProFeature } from '../services/entitlements';
@@ -111,6 +118,11 @@ export function InspectorSidebar({
 }: InspectorSidebarProps) {
   const [slideAiPrompt, setSlideAiPrompt] = useState('');
   const [localQuizIdx, setLocalQuizIdx] = useState(0);
+  const [photoQuery, setPhotoQuery] = useState('');
+  const [photoResults, setPhotoResults] = useState<StockImageResult[]>([]);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+  const [photoHint, setPhotoHint] = useState<string>('');
   const theme = getTheme(deck.themeId);
   const isLight = settings.studioMode === 'light';
 
@@ -119,6 +131,41 @@ export function InspectorSidebar({
     if (!clean || !onApplySlideAI || slideAiBusy) return;
     const ok = await onApplySlideAI(clean);
     if (ok) setSlideAiPrompt('');
+  };
+
+  const runPhotoSearch = async (rawQuery: string) => {
+    const query = normalizeImageQuery(rawQuery);
+    if (!query) {
+      setPhotoError('Nhập vài từ khoá mô tả ảnh bạn muốn (ví dụ: “ruộng bậc thang Sa Pa”).');
+      return;
+    }
+    setPhotoBusy(true);
+    setPhotoError('');
+    setPhotoHint('');
+    try {
+      const results = await searchRelevantImages(query, { limit: 6 });
+      setPhotoResults(results);
+      if (results.length === 0) {
+        setPhotoError('Không tìm thấy ảnh phù hợp. Thử từ khoá chung hơn (tiếng Anh thường khớp tốt hơn).');
+      }
+    } catch {
+      setPhotoError('Không tra được ảnh (mạng bị chặn?). Thử lại hoặc dán URL ảnh trực tiếp.');
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const pickPhoto = (photo: StockImageResult) => {
+    onUpdateElement({
+      src: photo.url,
+      imageQuery: normalizeImageQuery(photo.title) || undefined,
+      alt: photo.title || element?.alt,
+    });
+    setPhotoHint(
+      `Đã dùng ảnh: ${photo.title}${photo.author ? ` · ${photo.author}` : ''}${
+        photo.license ? ` · ${photo.license}` : ''
+      }`
+    );
   };
 
   const panelCls = isLight
@@ -987,7 +1034,7 @@ export function InspectorSidebar({
           )}
 
           {element.type === 'image' && (
-            <div className="space-y-2.5 p-4">
+            <div className="space-y-3 p-4">
               <div className={`text-[11px] font-semibold uppercase tracking-wider ${mutedCls}`}>Hình ảnh</div>
               <input
                 type="text"
@@ -996,6 +1043,82 @@ export function InspectorSidebar({
                 placeholder="https://... hoặc data:image/..."
                 className={`w-full rounded-lg border px-2.5 py-1.5 font-mono text-[11.5px] focus:outline-none ${cardCls}`}
               />
+
+              <div className={`space-y-2 rounded-xl border p-2.5 ${cardCls}`}>
+                <div className="flex items-center gap-1.5">
+                  <ImageIcon className={`h-3.5 w-3.5 shrink-0 ${mutedCls}`} />
+                  <span className={`text-[11.5px] font-medium ${mutedCls}`}>Tìm ảnh theo chủ đề</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <div className="relative min-w-0 flex-1">
+                    <Search className={`pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 ${mutedCls}`} />
+                    <input
+                      type="text"
+                      value={photoQuery}
+                      onChange={(e) => setPhotoQuery(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void runPhotoSearch(photoQuery);
+                        }
+                      }}
+                      placeholder={element.imageQuery || 'ví dụ: rice terrace vietnam'}
+                      className={`w-full rounded-lg border py-1.5 pl-7 pr-2 text-[12px] focus:outline-none ${cardCls}`}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={photoBusy}
+                    onClick={() => void runPhotoSearch(photoQuery || element.imageQuery || element.alt || '')}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#d97757]/50 bg-[#d97757]/15 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#b4532a] transition hover:bg-[#d97757]/25 disabled:opacity-50"
+                  >
+                    {photoBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
+                    Tìm
+                  </button>
+                </div>
+
+                {photoError && <p className="text-[10.5px] leading-relaxed text-[#c2554a]">{photoError}</p>}
+                {!photoError && photoHint && (
+                  <p className="text-[10.5px] leading-relaxed text-[#3f7a52]">{photoHint}</p>
+                )}
+
+                {photoResults.length > 0 && (
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {photoResults.map((photo) => {
+                      const active = element.src === photo.url;
+                      return (
+                        <button
+                          key={photo.url}
+                          type="button"
+                          onClick={() => pickPhoto(photo)}
+                          title={`${photo.title}${photo.license ? ` · ${photo.license}` : ''}`}
+                          className={`group relative aspect-[4/3] overflow-hidden rounded-lg border transition ${
+                            active
+                              ? 'border-[#d97757] ring-1 ring-[#d97757]'
+                              : isLight
+                              ? 'border-[#E5E2D9] hover:border-[#d97757]/70'
+                              : 'border-white/10 hover:border-[#d97757]/70'
+                          }`}
+                        >
+                          <img
+                            src={photo.url}
+                            alt={photo.title}
+                            loading="lazy"
+                            className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.06]"
+                          />
+                          <span className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-1 py-0.5 text-left text-[9px] font-medium text-white opacity-0 transition group-hover:opacity-100">
+                            Dùng ảnh này
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <p className={`text-[10px] leading-relaxed ${mutedCls}`}>
+                  Ảnh lấy từ Wikimedia Commons / Openverse. Nhấp một ảnh để dùng cho phần tử đang chọn.
+                </p>
+              </div>
             </div>
           )}
 
